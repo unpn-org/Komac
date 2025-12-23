@@ -46,6 +46,10 @@ pub struct RemoveVersion {
     #[arg(long, env = "OPEN_PR", help = fl!("arg-open-pr"))]
     open_pr: bool,
 
+    /// Look for the package under fonts instead of probing manifests first
+    #[arg(long)]
+    font: bool,
+
     #[arg(short, long, env = "GITHUB_TOKEN", hide_env_values = true, help = fl!("arg-token"))]
     token: Option<SecretString>,
 }
@@ -63,12 +67,12 @@ impl RemoveVersion {
 
         let github = GitHub::new(&token_manager)?;
 
-        let (fork, winget_pkgs, versions) = try_join!(
+        let (fork, winget_pkgs, (versions, font)) = try_join!(
             github
                 .get_username()
                 .and_then(|current_user| github.get_winget_pkgs().owner(current_user).send()),
             github.get_winget_pkgs().send(),
-            github.get_versions(&self.package_identifier)
+            github.get_versions(&self.package_identifier, self.font.then_some(true))
         )?;
 
         if !versions.contains(&self.package_version) {
@@ -144,6 +148,7 @@ impl RemoveVersion {
             .reason(&deletion_reason)
             .fork(&fork)
             .winget_pkgs(&winget_pkgs)
+            .font(font)
             .issue_resolves(&self.resolves)
             .send()
             .await?;
