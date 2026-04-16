@@ -3,7 +3,12 @@ use color_eyre::Result;
 use secrecy::SecretString;
 use winget_types::{PackageIdentifier, PackageVersion};
 
-use crate::{github::client::GitHub, i18n::fl, manifests::print_changes, token::TokenManager};
+use crate::{
+    github::client::GitHub,
+    i18n::fl,
+    manifests::{print_changes, to_yaml_string},
+    token::TokenManager,
+};
 
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Parser)]
@@ -60,22 +65,20 @@ impl ShowVersion {
         );
 
         let mut contents = Vec::new();
+
         if all || self.installer_manifest {
-            contents.push(serde_yaml::to_string(&manifests.installer)?);
+            contents.push(to_yaml_string(&manifests.installer)?);
         }
         if all || self.default_locale_manifest {
-            contents.push(serde_yaml::to_string(&manifests.default_locale)?);
+            contents.push(to_yaml_string(&manifests.default_locale)?);
         }
         if all || self.locale_manifests {
-            contents.extend(
-                manifests
-                    .locales
-                    .into_iter()
-                    .flat_map(|locale_manifest| serde_yaml::to_string(&locale_manifest)),
-            );
+            for locale_manifest in &manifests.locales {
+                contents.push(to_yaml_string(locale_manifest)?);
+            }
         }
         if all || self.version_manifest {
-            contents.push(serde_yaml::to_string(&manifests.version)?);
+            contents.push(to_yaml_string(&manifests.version)?);
         }
 
         print_changes(contents);
