@@ -1,10 +1,13 @@
 use anstream::println;
 use clap::Parser;
 use color_eyre::eyre::Result;
-use reqwest::Client;
+use reqwest::Client as ReqwestClient;
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::{http_headers::default_headers, i18n::fl, terminal::success, token::TokenManager};
+use crate::{
+    github::retry::client as retrying_client, http_headers::default_headers, i18n::fl,
+    terminal::success, token::TokenManager,
+};
 
 #[derive(Parser)]
 #[command(about = fl!("command-token-update"))]
@@ -18,9 +21,11 @@ impl UpdateToken {
     pub async fn run(self) -> Result<()> {
         let credential = TokenManager::credential()?;
 
-        let client = Client::builder()
-            .default_headers(default_headers(None))
-            .build()?;
+        let client = retrying_client(
+            ReqwestClient::builder()
+                .default_headers(default_headers(None))
+                .build()?,
+        );
 
         let token = match self.token {
             Some(token) => {

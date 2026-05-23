@@ -6,14 +6,19 @@ use inquire::{
     InquireError, Password, PasswordDisplayMode, error::InquireResult, validator::Validation,
 };
 use keyring_core::Entry;
-use reqwest::{Client, StatusCode};
+use reqwest::{Client as ReqwestClient, StatusCode};
+use reqwest_middleware::ClientWithMiddleware;
 use secrecy::{ExposeSecret, SecretString};
 use thiserror::Error;
 use tokio::runtime::Handle;
 use tracing::warn;
 
 use crate::{
-    environment::CI, http_headers::default_headers, i18n::fl, prompts::handle_inquire_error,
+    environment::CI,
+    github::retry::{client as retrying_client, is_connect_error},
+    http_headers::default_headers,
+    i18n::fl,
+    prompts::handle_inquire_error,
     terminal::success,
 };
 
@@ -34,6 +39,8 @@ pub enum TokenError {
     #[error(transparent)]
     Request(#[from] reqwest::Error),
     #[error(transparent)]
+    RequestMiddleware(#[from] reqwest_middleware::Error),
+    #[error(transparent)]
     Inquire(#[from] InquireError),
 }
 
@@ -50,9 +57,11 @@ impl TokenManager {
         //     * In CI: if no token or if stored token is invalid -> error (never prompt).
         //     * Interactive: if no stored token or stored token is invalid -> prompt and store.
 
-        let client = Client::builder()
-            .default_headers(default_headers(None))
-            .build()?;
+        let client = retrying_client(
+            ReqwestClient::builder()
+                .default_headers(default_headers(None))
+                .build()?,
+        );
 
         let token_passed = token.is_some();
 
@@ -103,7 +112,7 @@ impl TokenManager {
     }
 
     #[builder]
-    pub fn prompt(client: &Client, message: Option<&str>) -> InquireResult<SecretString> {
+    pub fn prompt(client: &ClientWithMiddleware, message: Option<&str>) -> InquireResult<SecretString> {
         let message = message.map_or_else(|| fl!("prompt-token"), str::to_owned);
 
         tokio::task::block_in_place(|| {
@@ -127,7 +136,7 @@ impl TokenManager {
         })
     }
 
-    pub async fn validate(client: &Client, token: &str) -> Result<(), TokenError> {
+    pub async fn validate(client: &ClientWithMiddleware, token: &str) -> Result<(), TokenError> {
         match client
             .get(GITHUB_API_ENDPOINT)
             .bearer_auth(token)
@@ -139,7 +148,7 @@ impl TokenManager {
                 _ => Ok(()),
             },
             Err(error) => {
-                if error.is_connect() {
+                if is_connect_error(&error) {
                     Err(TokenError::FailedToConnect)
                 } else {
                     Err(error.into())
