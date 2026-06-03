@@ -81,10 +81,18 @@ where
     T: FromStr + ListPrompt + Ord,
     <T as FromStr>::Err: Display,
 {
+    list_prompt_with_help::<T, _>(T::help_message())
+}
+
+pub fn list_prompt_with_help<T, U>(help_message: U) -> color_eyre::Result<BTreeSet<T>>
+where
+    T: FromStr + ListPrompt + Ord,
+    <T as FromStr>::Err: Display,
+    U: AsRef<str>,
+{
     const DELIMITERS: [char; 2] = [' ', ','];
-    let help_message = T::help_message();
     let items = Text::new(&format!("{}:", T::plural_name()))
-        .with_help_message(&help_message)
+        .with_help_message(help_message.as_ref())
         .with_validator(|input: &str| {
             let items = input
                 .split(|char| DELIMITERS.contains(&char))
