@@ -160,19 +160,7 @@ impl UpdateVersion {
 
         let manifests = package.manifests_mut().unwrap();
 
-        let download_results = files
-            .analyze_with_previous_nested_files(|architecture, possible_installer_files| {
-                previous_zip_installer(&manifests.installer, architecture)
-                    .map(|previous_installer| {
-                        previous_nested_files(
-                            previous_installer,
-                            &manifests.installer,
-                            possible_installer_files,
-                        )
-                    })
-                    .unwrap_or_default()
-            })
-            .await?;
+        let download_results = files.analyze(Some(&manifests.installer)).await?;
         let mut installer_results = Vec::new();
         let mut possible_installer_files = HashMap::new();
         for (url, mut analyzer) in download_results {
