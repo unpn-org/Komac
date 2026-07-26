@@ -31,7 +31,18 @@ impl Downloads {
         Self(downloads.into_iter().collect())
     }
 
-    pub async fn analyze<F>(
+    /// Removes and returns the last downloaded file, if any.
+    #[allow(dead_code)]
+    pub fn pop(&mut self) -> Option<DownloadedFile> {
+        self.0.pop()
+    }
+
+    pub async fn analyze(&mut self) -> Result<HashMap<DecodedUrl, Analyzer<'_, impl Read + Seek>>> {
+        self.analyze_with_previous_nested_files(|_, _| BTreeSet::new())
+            .await
+    }
+
+    pub async fn analyze_with_previous_nested_files<F>(
         &mut self,
         previous_nested_files: F,
     ) -> Result<HashMap<DecodedUrl, Analyzer<'_, impl Read + Seek>>>

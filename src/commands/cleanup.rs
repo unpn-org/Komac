@@ -1,5 +1,4 @@
 use anstream::println;
-use bitflags::bitflags;
 use clap::Parser;
 use color_eyre::Result;
 use futures_util::TryFutureExt;
@@ -8,8 +7,12 @@ use inquire::MultiSelect;
 use secrecy::SecretString;
 
 use crate::{
-    commands::utils::SPINNER_TICK_RATE, github::client::GitHub, i18n::fl,
-    prompts::handle_inquire_error, terminal::success, token::TokenManager,
+    commands::utils::SPINNER_TICK_RATE,
+    github::client::{GitHub, MergeState},
+    i18n::fl,
+    prompts::handle_inquire_error,
+    terminal::success,
+    token::TokenManager,
 };
 
 #[derive(Parser)]
@@ -101,35 +104,5 @@ impl Cleanup {
         );
 
         Ok(())
-    }
-}
-
-// Using bitflags instead of an enum to allow combining multiple states (MERGED, CLOSED)
-bitflags! {
-    #[derive(Copy, Clone, PartialEq, Eq)]
-    pub struct MergeState: u8 {
-        const MERGED = 1 << 0;
-        const CLOSED = 1 << 1;
-    }
-}
-
-impl MergeState {
-    /// Returns the state's name, which translations use to choose their wording.
-    const fn id(self) -> &'static str {
-        match self {
-            Self::MERGED => "merged",
-            Self::CLOSED => "closed",
-            _ => "any",
-        }
-    }
-}
-
-impl From<(bool, bool)> for MergeState {
-    fn from((only_merged, only_closed): (bool, bool)) -> Self {
-        match (only_merged, only_closed) {
-            (true, false) => Self::MERGED,
-            (false, true) => Self::CLOSED,
-            _ => Self::all(),
-        }
     }
 }

@@ -4,11 +4,7 @@ use color_eyre::eyre::Result;
 use reqwest::Client;
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::{
-    i18n::fl,
-    terminal::success,
-    token::{TokenManager, default_headers},
-};
+use crate::{http_headers::default_headers, i18n::fl, terminal::success, token::TokenManager};
 
 #[derive(Parser)]
 #[command(about = fl!("command-token-update"))]

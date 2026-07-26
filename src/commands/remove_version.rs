@@ -90,6 +90,7 @@ impl RemoveVersion {
                 version = latest_version.to_string()
             )
         );
+
         let deletion_reason = match self.deletion_reason {
             Some(reason) => reason,
             None => Text::new(&fl!(
