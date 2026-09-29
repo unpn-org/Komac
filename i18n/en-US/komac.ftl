@@ -194,7 +194,7 @@ error-pull-request-exists = { $state ->
     } pull request already exists for { $identifier } { $version }. Use --skip-pr-check to submit anyway
 error-download-failed = { $url } returned { $status }
 # $content_types is a list of the content types the server returned, such as "text/html"
-error-unexpected-content-type = The content type for { $file } was { $content_types } but an { $application } or { $octet_stream } content type was expected
+error-unexpected-content-type = The content type for { $file } was { $content_types } but an { $application }, { $font }, or { $octet_stream } content type was expected
 # Joins the last item of a list onto the items before it, which are separated by commas
 list-and = { $items } and { $last }
 error-unknown-shell = Unable to determine the current shell from the environment

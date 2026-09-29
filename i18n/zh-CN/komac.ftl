@@ -164,7 +164,7 @@ error-pull-request-exists = { $identifier } { $version } 已存在一个{ $state
        *[closed] 已关闭的
     }拉取请求。使用 --skip-pr-check 仍可提交
 error-download-failed = { $url } 返回了 { $status }
-error-unexpected-content-type = { $file } 的内容类型为 { $content_types }，但预期为 { $application } 或 { $octet_stream } 内容类型
+error-unexpected-content-type = { $file } 的内容类型为 { $content_types }，但预期为 { $application }、{ $font } 或 { $octet_stream } 内容类型
 list-and = { $items } 和 { $last }
 error-unknown-shell = 无法从环境中确定当前 shell
     .suggestion = 请明确指定 shell

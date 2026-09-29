@@ -35,6 +35,8 @@ impl Downloader {
 
     const APPLICATION: &'static str = "application";
 
+    const FONT: &'static str = "font/";
+
     const OCTET_STREAM: &'static str = "octet-stream";
 
     /// Creates a new Downloader with a maximum number of concurrent downloads of the number of
@@ -144,6 +146,7 @@ impl Downloader {
                 && !content_type
                     .as_bytes()
                     .starts_with(Self::APPLICATION.as_bytes())
+                && !content_type.as_bytes().starts_with(Self::FONT.as_bytes())
         }) {
             return Err(ContentTypeError::new(download.clone(), content_types));
         }
@@ -282,6 +285,7 @@ impl fmt::Display for ContentTypeError {
             file = self.download.to_string(),
             content_types = content_types,
             application = Downloader::APPLICATION,
+            font = Downloader::FONT,
             octet_stream = Downloader::OCTET_STREAM
         ))
     }
