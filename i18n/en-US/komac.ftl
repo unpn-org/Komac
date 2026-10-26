@@ -77,6 +77,8 @@ prompt-nested-files = Select the nested files
 prompt-nested-portable-command-alias = Portable command alias for { $path }:
 prompt-removal-reason = Give a reason for removing { $identifier } version { $version }
 prompt-remove-version = Would you like to make a pull request to remove { $identifier } { $version }?
+prompt-removal-reason-all = Give a reason for removing all versions of { $identifier }
+prompt-remove-all-versions = Would you like to make pull requests to remove all { $count } versions of { $identifier }?
 # $status is the HTTP status, such as "404 Not Found"
 prompt-remove-dead-version = { $identifier } { $version } returned { $status } in all its InstallerUrls. Remove?
 prompt-remove-anyway = Remove anyway?

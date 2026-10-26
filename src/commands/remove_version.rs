@@ -15,6 +15,7 @@ use tokio::try_join;
 use winget_types::{PackageIdentifier, PackageVersion};
 
 use crate::{
+    commands::utils::RateLimit,
     environment::CI,
     github::{client::GitHub, upstream},
     i18n::fl,
@@ -28,8 +29,21 @@ pub struct RemoveVersion {
     #[arg(value_name = "PACKAGE_IDENTIFIER", help = fl!("arg-package-identifier"))]
     package_identifier: PackageIdentifier,
 
-    #[arg(short = 'v', long = "version", help = fl!("arg-package-version"))]
-    package_version: PackageVersion,
+    #[arg(
+        short = 'v',
+        long = "version",
+        required_unless_present = "all",
+        conflicts_with = "all",
+        help = fl!("arg-package-version"),
+    )]
+    package_version: Option<PackageVersion>,
+
+    /// Remove all versions of the package
+    #[arg(long, hide = true)]
+    all: bool,
+
+    #[arg(long, hide = true, help = fl!("arg-fast"))]
+    fast: bool,
 
     #[arg(short = 'r', long = "reason")]
     deletion_reason: Option<String>,
@@ -75,13 +89,15 @@ impl RemoveVersion {
             github.get_versions(&self.package_identifier, self.font.then_some(true))
         )?;
 
-        if !versions.contains(&self.package_version) {
+        if let Some(version) = &self.package_version
+            && !versions.contains(version)
+        {
             bail!(
                 "{}",
                 fl!(
                     "error-version-not-found",
                     identifier = self.package_identifier.as_str(),
-                    version = self.package_version.to_string(),
+                    version = version.to_string(),
                     upstream = upstream().to_string()
                 )
             );
@@ -97,17 +113,24 @@ impl RemoveVersion {
             )
         );
 
-        if let Some(pull_request) = github
-            .get_existing_pull_request(&self.package_identifier, &self.package_version, false)
-            .await?
-            .filter(|pull_request| pull_request.is_open())
-        {
+        let versions_to_remove = self.package_version.as_ref().map_or_else(
+            || versions.iter().collect::<Vec<_>>(),
+            |version| vec![version],
+        );
+        for version in &versions_to_remove {
+            let Some(pull_request) = github
+                .get_existing_pull_request(&self.package_identifier, version, false)
+                .await?
+                .filter(|pull_request| pull_request.is_open())
+            else {
+                continue;
+            };
             let created_at = pull_request.created_at.to_zoned(TimeZone::system());
             println!(
                 "There is already {} pull request for {} {} that was created on {} at {}",
                 pull_request.state,
                 self.package_identifier,
-                self.package_version,
+                version,
                 created_at.date(),
                 created_at.time()
             );
@@ -120,41 +143,64 @@ impl RemoveVersion {
 
         let deletion_reason = match self.deletion_reason {
             Some(reason) => reason,
-            None => Text::new(&fl!(
-                "prompt-removal-reason",
-                identifier = self.package_identifier.as_str(),
-                version = self.package_version.to_string()
-            ))
-            .with_validator(MinLengthValidator::new(Self::MIN_REASON_LENGTH))
-            .with_validator(MaxLengthValidator::new(Self::MAX_REASON_LENGTH))
-            .prompt()
-            .map_err(handle_inquire_error)?,
+            None => {
+                let message = match self.package_version.as_ref() {
+                    Some(version) => fl!(
+                        "prompt-removal-reason",
+                        identifier = self.package_identifier.as_str(),
+                        version = version.to_string()
+                    ),
+                    None => fl!(
+                        "prompt-removal-reason-all",
+                        identifier = self.package_identifier.as_str()
+                    ),
+                };
+                Text::new(&message)
+                    .with_validator(MinLengthValidator::new(Self::MIN_REASON_LENGTH))
+                    .with_validator(MaxLengthValidator::new(Self::MAX_REASON_LENGTH))
+                    .prompt()
+                    .map_err(handle_inquire_error)?
+            }
         };
         let should_remove_manifest = self.submit
-            || confirm_prompt(&fl!(
-                "prompt-remove-version",
-                identifier = self.package_identifier.as_str(),
-                version = self.package_version.to_string()
-            ))?;
+            || confirm_prompt(&match self.package_version.as_ref() {
+                Some(version) => fl!(
+                    "prompt-remove-version",
+                    identifier = self.package_identifier.as_str(),
+                    version = version.to_string()
+                ),
+                None => fl!(
+                    "prompt-remove-all-versions",
+                    identifier = self.package_identifier.as_str(),
+                    count = versions_to_remove.len()
+                ),
+            })?;
 
         if !should_remove_manifest {
             return Ok(());
         }
 
-        let pull_request = github
-            .remove_version()
-            .identifier(&self.package_identifier)
-            .version(&self.package_version)
-            .reason(&deletion_reason)
-            .fork(&fork)
-            .winget_pkgs(&winget_pkgs)
-            .font(font)
-            .issue_resolves(&self.resolves)
-            .send()
-            .await?;
+        let rate_limit = RateLimit::new(self.fast);
+        for version in versions_to_remove {
+            rate_limit.wait().await;
 
-        if self.open_pr {
-            open::that(pull_request.url().as_str())?;
+            let pull_request = github
+                .remove_version()
+                .identifier(&self.package_identifier)
+                .version(version)
+                .reason(&deletion_reason)
+                .fork(&fork)
+                .winget_pkgs(&winget_pkgs)
+                .font(font)
+                .issue_resolves(&self.resolves)
+                .send()
+                .await?;
+
+            rate_limit.record().await;
+
+            if self.open_pr {
+                open::that(pull_request.url().as_str())?;
+            }
         }
 
         Ok(())
