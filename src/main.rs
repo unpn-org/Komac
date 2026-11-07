@@ -59,6 +59,16 @@ async fn main() -> Result<()> {
 
 fn setup_logging() {
     let indicatif_layer = IndicatifLayer::new();
+    let targets = std::env::var("RUST_LOG")
+        .ok()
+        .and_then(|directives| directives.parse::<filter::Targets>().ok())
+        .unwrap_or_else(|| {
+            filter::Targets::new()
+                .with_default(LevelFilter::INFO)
+                .with_target(crate_name!(), Level::TRACE)
+                // The translation loader logs the detected language at info level.
+                .with_target("i18n_embed", Level::WARN)
+        });
 
     tracing_subscriber::registry()
         .with(
@@ -68,13 +78,7 @@ fn setup_logging() {
                 .without_time(),
         )
         .with(indicatif_layer)
-        .with(
-            filter::Targets::new()
-                .with_default(LevelFilter::INFO)
-                .with_target(crate_name!(), Level::TRACE)
-                // Logs the detected language at the info level on every run
-                .with_target("i18n_embed", Level::WARN),
-        )
+        .with(targets)
         .init();
 }
 
