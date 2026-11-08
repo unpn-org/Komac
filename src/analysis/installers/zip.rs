@@ -19,9 +19,9 @@ use winget_types::installer::{Installer, InstallerType, NestedInstallerFiles};
 use zip::ZipArchive;
 
 use super::{super::Analyzer, font::FontAnalysis};
+use crate::analysis::extensions::FileExtension;
 #[cfg(feature = "cli")]
 use crate::{i18n::fl, prompts::handle_inquire_error};
-use crate::analysis::extensions::FileExtension;
 
 const IGNORABLE_FOLDERS: [&str; 2] = ["__MACOSX", "resources"];
 
