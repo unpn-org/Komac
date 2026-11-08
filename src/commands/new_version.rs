@@ -49,6 +49,7 @@ use crate::{
     },
     terminal::success,
     token::TokenManager,
+    traits::InstallerManifestExt,
 };
 
 #[expect(clippy::struct_excessive_bools, reason = "CLI flags")]
@@ -475,13 +476,7 @@ impl NewVersion {
             ..DefaultLocaleManifest::default()
         };
 
-        installer_manifest
-            .installers
-            .iter_mut()
-            .flat_map(|installer| &mut installer.apps_and_features_entries)
-            .for_each(|entry| entry.deduplicate(&default_locale_manifest));
-
-        installer_manifest.optimize();
+        installer_manifest.normalize_installers(&default_locale_manifest);
 
         let manifests = Manifests {
             installer: installer_manifest,
