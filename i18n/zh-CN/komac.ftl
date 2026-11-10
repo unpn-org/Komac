@@ -68,8 +68,8 @@ prompt-nested-files = 选择嵌套文件
 prompt-nested-portable-command-alias = { $path } 的便携版命令别名：
 prompt-removal-reason = 请说明移除 { $identifier } 版本 { $version } 的原因
 prompt-remove-version = 是否创建拉取请求以移除 { $identifier } { $version }？
-prompt-removal-reason-all = 请说明移除 { $identifier } 所有版本的原因
-prompt-remove-all-versions = 是否创建拉取请求以移除 { $identifier } 的全部 { $count } 个版本？
+prompt-removal-reason-all = 请说明移除 { $identifier } 版本的原因
+prompt-remove-all-versions = 是否创建拉取请求以移除 { $identifier } 的 { $count } 个版本？
 prompt-remove-dead-version = { $identifier } { $version } 的所有 InstallerUrls 都返回了 { $status }。是否移除？
 prompt-remove-anyway = 仍要移除吗？
 prompt-remove-token = 是否移除当前存储的令牌？
@@ -122,6 +122,7 @@ cleanup-deleted = 已{ $success }删除所选的 { $count } 个分支
 ## remove 和 remove-dead-versions
 
 remove-version-warning = 仅应在必要时移除软件包
+remove-skip-open-pr = 跳过 { $identifier } { $version }，因为此版本已有在 { $date } { $time } 创建的开放拉取请求
 remove-dead-checking = 正在检查 { $identifier } { $version }
 remove-dead-pull-request-exists = { $identifier } { $version } 的所有 InstallerUrls 都返回了 { $status }，但此版本已有一个{ $state ->
         [open] 打开的

@@ -16,7 +16,6 @@ use winget_types::{PackageIdentifier, PackageVersion};
 
 use crate::{
     commands::utils::RateLimit,
-    environment::CI,
     github::{client::GitHub, upstream},
     i18n::fl,
     prompts::{handle_inquire_error, text::confirm_prompt},
@@ -113,32 +112,36 @@ impl RemoveVersion {
             )
         );
 
-        let versions_to_remove = self.package_version.as_ref().map_or_else(
+        let requested_versions = self.package_version.as_ref().map_or_else(
             || versions.iter().collect::<Vec<_>>(),
             |version| vec![version],
         );
-        for version in &versions_to_remove {
+        let mut versions_to_remove = Vec::with_capacity(requested_versions.len());
+        for version in requested_versions {
             let Some(pull_request) = github
                 .get_existing_pull_request(&self.package_identifier, version, false)
                 .await?
                 .filter(|pull_request| pull_request.is_open())
             else {
+                versions_to_remove.push(version);
                 continue;
             };
             let created_at = pull_request.created_at.to_zoned(TimeZone::system());
             println!(
-                "There is already {} pull request for {} {} that was created on {} at {}",
-                pull_request.state,
-                self.package_identifier,
-                version,
-                created_at.date(),
-                created_at.time()
+                "{}",
+                fl!(
+                    "remove-skip-open-pr",
+                    identifier = self.package_identifier.as_str(),
+                    version = version.to_string(),
+                    date = created_at.date().to_string(),
+                    time = created_at.time().to_string()
+                )
             );
             println!("{}", pull_request.url.blue());
+        }
 
-            if *CI || !confirm_prompt("Would you like to proceed?")? {
-                return Ok(());
-            }
+        if versions_to_remove.is_empty() {
+            return Ok(());
         }
 
         let deletion_reason = match self.deletion_reason {

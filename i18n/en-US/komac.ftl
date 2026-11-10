@@ -77,8 +77,8 @@ prompt-nested-files = Select the nested files
 prompt-nested-portable-command-alias = Portable command alias for { $path }:
 prompt-removal-reason = Give a reason for removing { $identifier } version { $version }
 prompt-remove-version = Would you like to make a pull request to remove { $identifier } { $version }?
-prompt-removal-reason-all = Give a reason for removing all versions of { $identifier }
-prompt-remove-all-versions = Would you like to make pull requests to remove all { $count } versions of { $identifier }?
+prompt-removal-reason-all = Give a reason for removing versions of { $identifier }
+prompt-remove-all-versions = Would you like to make pull requests to remove { $count } versions of { $identifier }?
 # $status is the HTTP status, such as "404 Not Found"
 prompt-remove-dead-version = { $identifier } { $version } returned { $status } in all its InstallerUrls. Remove?
 prompt-remove-anyway = Remove anyway?
@@ -143,6 +143,7 @@ cleanup-deleted = { $success } deleted { $count } selected { $count ->
 ## remove-version and remove-dead-versions
 
 remove-version-warning = Packages should only be removed when necessary
+remove-skip-open-pr = Skipping { $identifier } { $version } because a pull request for this version has been open since { $date } at { $time }
 remove-dead-checking = Checking { $identifier } { $version }
 # $status is the HTTP status, such as "404 Not Found", and $state is "open", "merged" or "closed"
 remove-dead-pull-request-exists = { $identifier } { $version } returned { $status } in all its InstallerUrls but there is already { $state ->
