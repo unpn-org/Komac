@@ -5,6 +5,7 @@ pub mod pull_request;
 use std::{env, fmt::Write, num::NonZeroU32};
 
 use bon::builder;
+#[cfg(feature = "cli")]
 pub use commit_title::CommitTitle;
 use itertools::Itertools;
 pub use package_path::PackagePath;
