@@ -365,7 +365,7 @@ fn merge_installer(
     installer
 }
 
-fn fix_relative_paths(
+pub(crate) fn fix_relative_paths(
     nested_installer_files: BTreeSet<NestedInstallerFiles>,
     possible_installer_files: &[Utf8PathBuf],
 ) -> BTreeSet<NestedInstallerFiles> {

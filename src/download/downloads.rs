@@ -14,7 +14,7 @@ use winget_types::{installer::InstallerManifest, url::DecodedUrl};
 use super::DownloadedFile;
 use crate::{
     analysis::{Analyzer, installers::font::FontAnalysis},
-    traits::InstallerManifestExt,
+    traits::{InstallerManifestExt, fix_relative_paths},
 };
 
 #[derive(Default)]
@@ -66,10 +66,34 @@ impl Downloads {
                     file,
                     download.file_name(),
                     FontAnalysis::None,
-                    previous_installer.and_then(|installer| installer.r#type),
+                    previous_installer
+                        .as_ref()
+                        .and_then(|installer| installer.r#type),
                     &nested_installer_files,
                     target_architecture,
                 )?;
+                // An ambiguous archive may have moved its previous payload to a versioned path.
+                if let Some(zip) = &mut file_analyzer.zip
+                    && let Some(previous) = previous_installer
+                    && file_analyzer
+                        .installers
+                        .iter()
+                        .all(|installer| installer.nested_installer_files.is_empty())
+                {
+                    let nested_files = fix_relative_paths(
+                        previous.nested_installer_files,
+                        &zip.possible_installer_files,
+                    );
+                    let paths = nested_files
+                        .iter()
+                        .map(|file| file.relative_file_path.to_string())
+                        .collect::<Vec<_>>();
+                    let matched = zip.analyze_files_with_metadata(&paths)?;
+                    if !matched.is_empty() {
+                        file_analyzer.installers =
+                            matched.into_iter().map(|entry| entry.installer).collect();
+                    }
+                }
                 for installer in &mut file_analyzer.installers {
                     if let Some(architecture) = architecture {
                         installer.architecture = architecture;
@@ -201,13 +225,15 @@ mod tests {
     }
 
     #[rstest::rstest]
-    #[case::manifest_root(false, None)]
-    #[case::installer_entry(true, None)]
-    #[case::architecture_override(false, Some(Architecture::Arm64))]
+    #[case::manifest_root(false, None, r"redist\GameInputRedist.msi")]
+    #[case::installer_entry(true, None, r"redist\GameInputRedist.msi")]
+    #[case::architecture_override(false, Some(Architecture::Arm64), r"redist\GameInputRedist.msi")]
+    #[case::moved_payload(false, None, r"redist\3.3.214\GameInputRedist.msi")]
     #[tokio::test]
     async fn ambiguous_archive_analyzes_manifest_nested_installer(
         #[case] entry_overrides: bool,
         #[case] architecture_override: Option<Architecture>,
+        #[case] previous_path: &str,
     ) -> Result<()> {
         let product_code = "{738E0982-AF6C-478E-B3DD-D03BD2A49C70}";
         let mut msi = msi_with_properties(&[("ProductCode", product_code)])?;
@@ -252,7 +278,7 @@ mod tests {
             r#type: Some(InstallerType::Zip),
             nested_installer_type: Some(NestedInstallerType::Wix),
             nested_installer_files: BTreeSet::from([NestedInstallerFiles {
-                relative_file_path: "redist\\GameInputRedist.msi".into(),
+                relative_file_path: previous_path.into(),
                 portable_command_alias: None,
             }]),
             installers: vec![Installer {

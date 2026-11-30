@@ -12,6 +12,7 @@ use html2text::{
     render::{TaggedLine, TextDecorator},
 };
 pub use installer_manifest::InstallerManifestExt;
+pub(crate) use installer_manifest::fix_relative_paths;
 #[cfg(feature = "cli")]
 pub use name::Name;
 use regex::Regex;
