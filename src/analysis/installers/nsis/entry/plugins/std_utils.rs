@@ -4,7 +4,22 @@
 
 use std::borrow::Cow;
 
+use tracing::debug;
 use typed_path::{Utf8Component, Utf8WindowsPath};
+
+use super::NsisState;
+
+pub(super) fn simulate(
+    function: &str,
+    _: &mut NsisState<'_>,
+    stack: &mut Vec<Cow<'_, str>>,
+) -> bool {
+    let handled = call(function, stack);
+    if handled {
+        debug!(%function, "Simulated StdUtils plugin call for default invocation");
+    }
+    handled
+}
 
 fn normalize(path: &str) -> Option<String> {
     let path = Utf8WindowsPath::new(path);

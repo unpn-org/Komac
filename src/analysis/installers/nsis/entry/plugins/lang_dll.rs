@@ -1,5 +1,25 @@
 use std::borrow::Cow;
 
+use tracing::warn;
+
+use super::NsisState;
+
+pub(super) fn simulate(
+    function: &str,
+    state: &mut NsisState<'_>,
+    stack: &mut Vec<Cow<'_, str>>,
+) -> bool {
+    let language = state.language_table.id();
+    if function != "LangDialog" || select(stack, language).is_none() {
+        return false;
+    }
+    warn!(
+        language,
+        "LangDLL selects the primary installer language; language-dependent metadata requires independent validation"
+    );
+    true
+}
+
 /// Selects the primary installer language using LangDLL's stack convention.
 pub fn select(stack: &mut Vec<Cow<'_, str>>, language: u16) -> Option<u16> {
     let mut arguments = stack.iter().rev();

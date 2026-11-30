@@ -12,7 +12,7 @@ use zerocopy::{FromBytes, I32, LE, U16};
 
 use super::{
     Variables,
-    entry::{Entry, EntryError, ExecFlags, system::MockCaller},
+    entry::{Entry, EntryError, ExecFlags, plugins::system::MockCaller},
 };
 use crate::analysis::installers::nsis::{
     NsisError,
@@ -977,6 +977,38 @@ mod tests {
         .unwrap();
         assert_eq!(state.stack, ["saved register"]);
         assert!(state.unmodeled_plugin_called);
+    }
+
+    #[test]
+    fn plugin_dispatch_matches_the_full_dll_basename_and_exact_export() {
+        for (dll, export, expected_output) in [
+            ("Plugins/STDUTILS.DLL", "ParameterCnt", Some("0")),
+            (r"Plugins\OtherStdUtils.dll", "ParameterCnt", None),
+            (r"Plugins\StdUtils.dll", "parametercnt", None),
+        ] {
+            let mut read = |_| Ok(Cursor::new(Vec::new()));
+            let strings = format!("\0{dll}\0{export}\0");
+            let mut state = state(strings.as_bytes(), &[], &mut read);
+            state.stack.push("saved register".into());
+            Entry::RegisterDLL {
+                dll_file_name: I32::new(1),
+                function: I32::new(dll.len() as i32 + 2),
+                display_text: I32::ZERO,
+                no_unload: I32::ZERO,
+            }
+            .execute(&mut state)
+            .unwrap();
+            assert_eq!(
+                state
+                    .stack
+                    .get(1)
+                    .map(|value| value.to_string_lossy())
+                    .as_deref(),
+                expected_output,
+            );
+            assert_eq!(state.stack[0], "saved register");
+            assert_eq!(state.unmodeled_plugin_called, expected_output.is_none());
+        }
     }
 
     #[test]

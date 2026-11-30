@@ -1,17 +1,12 @@
-mod access_control;
 mod creation_disposition;
 mod del_flags;
 mod exec_flag;
 mod generic_access_rights;
-mod lang_dialog;
-mod log_ex;
 mod message_box;
+pub(super) mod plugins;
 mod push_pop;
 mod seek_from;
 mod show_window;
-mod std_utils;
-pub mod system;
-mod uac;
 mod window_message;
 
 use std::{
@@ -1237,108 +1232,8 @@ impl Entry {
                 let dll_file_name = state.get_string(dll_file_name.get()).into_string_lossy();
                 let function = state.get_string(function.get()).into_string_lossy();
 
-                let mut stack = state
-                    .stack
-                    .iter()
-                    .map(|value| Cow::Owned(value.to_string_lossy().into_owned()))
-                    .collect();
                 if *display_text == I32::ZERO {
-                    if dll_file_name
-                        .rsplit(['\\', '/'])
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("System.dll"))
-                    {
-                        state.mock_caller.invoke(
-                            &function,
-                            &mut system::Context {
-                                variables: &mut state.variables,
-                                stack: &mut stack,
-                                flags: &mut state.exec_flags,
-                                registry: &mut state.registry,
-                                files: &mut state.file_system,
-                            },
-                        );
-                    } else if dll_file_name
-                        .rsplit(['\\', '/'])
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("LogEx.dll"))
-                        && log_ex::call(&function, &mut stack)
-                    {
-                        debug!(%function, "Consumed LogEx logging arguments");
-                    } else if dll_file_name
-                        .rsplit(['\\', '/'])
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("AccessControl.dll"))
-                        && access_control::call(&function, &mut stack, &state.file_system)
-                    {
-                        state.mock_caller.assume("administrative-file-acls");
-                    } else if dll_file_name.ends_with("StdUtils.dll")
-                        && std_utils::call(&function, &mut stack)
-                    {
-                        debug!(%function, "Simulated StdUtils plugin call for default invocation");
-                    } else if dll_file_name.ends_with("LangDLL.dll")
-                        && function == "LangDialog"
-                        && lang_dialog::select(&mut stack, state.language_table.id()).is_some()
-                    {
-                        warn!(
-                            language = state.language_table.id(),
-                            "LangDLL selects the primary installer language; language-dependent metadata requires independent validation"
-                        );
-                    } else if dll_file_name.ends_with("UAC.dll")
-                        && uac::query(&function, &mut state.variables, &mut stack)
-                    {
-                        warn!(%function, "UAC uses a simulated administrator account without an elevation fork; account-dependent metadata requires independent validation");
-                    } else if dll_file_name
-                        .rsplit(['\\', '/'])
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("UserInfo.dll"))
-                        && matches!(&*function, "GetAccountType" | "GetOriginalAccountType")
-                    {
-                        // These exports take no arguments and push one account type.
-                        // Simulate an administrative installation and report that assumption.
-                        stack.push(Cow::Borrowed("Admin"));
-                        warn!(%function, "UserInfo uses a simulated administrator account; account-dependent metadata requires independent validation");
-                    } else if dll_file_name
-                        .rsplit(['\\', '/'])
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("INetC.dll"))
-                    {
-                        // A web installer's retry loop depends on the download
-                        // result. Leaving its arguments on the stack fabricates
-                        // a result and can grow the stack on every retry. Neither
-                        // success nor failure can be inferred without the remote
-                        // payload, so stop before recording dependent metadata.
-                        return Err(EntryError::UnsupportedPlugin {
-                            dll_file_name,
-                            function,
-                        });
-                    } else if dll_file_name.ends_with("NSISdl.dll") && function == "download" {
-                        // NSISdl::download consumes file, URL, and optional switches, then pushes
-                        // "success" or an error message. Treat downloads as successful so analysis
-                        // can continue past prerequisite bootstrapper steps.
-                        while stack.last().is_some_and(|arg| arg.starts_with("/")) {
-                            stack.pop();
-                        }
-                        if stack.len() >= 2 {
-                            stack.pop();
-                            stack.pop();
-                        }
-                        stack.push(Cow::Borrowed("success"));
-                        warn!(
-                            "NSISdl download success is assumed; external prerequisites were not downloaded or executed"
-                        );
-                    } else {
-                        state.unmodeled_plugin_called = true;
-                        warn!(%dll_file_name, %function, "Unmodeled installer plugin; subsequent state requires independent validation");
-                    }
-                    debug!(
-                        "CallInstDLL: {dll_file_name} {function}{}",
-                        if no_unload.get() == 1 {
-                            " /NOUNLOAD"
-                        } else {
-                            ""
-                        }
-                    );
+                    plugins::call(state, dll_file_name, function, no_unload.get() == 1)?;
                 } else {
                     debug!(
                         "{}RegisterDLL: {dll_file_name}",
@@ -1349,20 +1244,6 @@ impl Entry {
                         }
                     );
                 }
-                state.stack = stack
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, value): (_, Cow<'_, str>)| {
-                        // Preserve unchanged native values, including unpaired UTF-16 units.
-                        if let Some(original) = state.stack.get(index)
-                            && original.to_string_lossy() == value
-                        {
-                            original.clone()
-                        } else {
-                            state.encode(&value).into()
-                        }
-                    })
-                    .collect();
             }
             Self::CreateShortcut {
                 link_file,
@@ -1950,7 +1831,7 @@ impl Entry {
                 let input = state.get_string(input.get()).into_string_lossy();
                 // WinCore.nsh and MultiUser.nsh define these per-user known folders.
                 let value = match operation.get() {
-                    0 => system::known_folder_path(&input).map(Cow::Borrowed),
+                    0 => plugins::system::known_folder_path(&input).map(Cow::Borrowed),
                     1 => {
                         let address = super::state::parse_int64(&input) as u64;
                         let spec = state.get_int(memory_spec.get()) as u32;

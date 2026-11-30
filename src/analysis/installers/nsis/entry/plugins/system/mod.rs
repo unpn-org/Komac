@@ -17,7 +17,27 @@ pub use folders::known_folder_path;
 pub use kernel32::Kernel32;
 use tracing::warn;
 
+use super::NsisState;
 use crate::analysis::installers::nsis::{Variables, entry::ExecFlags, registry::RegType};
+
+pub(super) fn simulate<'data>(
+    function: &str,
+    state: &mut NsisState<'data>,
+    stack: &mut Vec<Cow<'data, str>>,
+) -> bool {
+    state.mock_caller.invoke(
+        function,
+        &mut Context {
+            variables: &mut state.variables,
+            stack,
+            flags: &mut state.exec_flags,
+            registry: &mut state.registry,
+            files: &mut state.file_system,
+        },
+    );
+    // The System emulator reports its own unsupported calls.
+    true
+}
 
 #[derive(Clone, Debug)]
 pub struct MockCaller {

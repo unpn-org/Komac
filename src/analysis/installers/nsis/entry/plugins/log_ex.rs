@@ -1,5 +1,21 @@
 use std::borrow::Cow;
 
+use tracing::debug;
+
+use super::NsisState;
+
+pub(super) fn simulate(
+    function: &str,
+    _: &mut NsisState<'_>,
+    stack: &mut Vec<Cow<'_, str>>,
+) -> bool {
+    let handled = call(function, stack);
+    if handled {
+        debug!(%function, "Consumed LogEx logging arguments");
+    }
+    handled
+}
+
 /// Consume the documented logging arguments without changing installer registers.
 /// LogEx's Init, Write, and Close exports do not push return values.
 /// <https://nsis.sourceforge.io/LogEx_plug-in>

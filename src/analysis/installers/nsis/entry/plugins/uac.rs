@@ -1,6 +1,21 @@
 use std::borrow::Cow;
 
+use tracing::warn;
+
+use super::NsisState;
 use crate::analysis::installers::nsis::Variables;
+
+pub(super) fn simulate(
+    function: &str,
+    state: &mut NsisState<'_>,
+    stack: &mut Vec<Cow<'_, str>>,
+) -> bool {
+    let handled = query(function, &mut state.variables, stack);
+    if handled {
+        warn!(%function, "UAC uses a simulated administrator account without an elevation fork; account-dependent metadata requires independent validation");
+    }
+    handled
+}
 
 /// Answers UAC account queries for an administrative, non-forked installation.
 pub fn query(function: &str, variables: &mut Variables<'_>, stack: &mut Vec<Cow<'_, str>>) -> bool {

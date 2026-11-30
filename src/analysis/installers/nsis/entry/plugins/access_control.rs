@@ -1,6 +1,19 @@
 use std::borrow::Cow;
 
-use super::super::file_system::{FileSystem, RelativeLocation};
+use super::NsisState;
+use crate::analysis::installers::nsis::file_system::{FileSystem, RelativeLocation};
+
+pub(super) fn simulate(
+    function: &str,
+    state: &mut NsisState<'_>,
+    stack: &mut Vec<Cow<'_, str>>,
+) -> bool {
+    let handled = call(function, stack, &state.file_system);
+    if handled {
+        state.mock_caller.assume("administrative-file-acls");
+    }
+    handled
+}
 
 /// Model file ACL writes on the permissive simulated administrative filesystem.
 /// Stack contracts: Docs/AccessControl/AccessControl.txt in the upstream plugin archive.
