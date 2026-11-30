@@ -127,11 +127,15 @@ impl Nsis {
             &mut read_file,
             first_header.is_nsisbi(),
         )?;
+        let arm64_payload = architecture == Architecture::X86
+            && has_arm64_payload(state.entries(), |offset| {
+                state.get_string(offset).into_string_lossy()
+            });
         state.mock_caller.configure(
             architecture,
             state.str_block.starts_with(b"\0\0"),
             manifest.as_deref(),
-            target_architecture,
+            target_architecture.or(arm64_payload.then_some(Architecture::Arm64)),
         );
         state.exec_flags[entry::ExecFlag::Silent] =
             zerocopy::I32::new(i32::from(first_header.is_silent()));
@@ -159,6 +163,7 @@ impl Nsis {
         }
         let mut outcome = Outcome::Ready;
         let mut download_interrupted = false;
+        let mut unmodeled_initialization_abort = false;
 
         // Abort/Quit in .onInit prevents installation. Interpreter failures also
         // cannot justify registry writes from sections that were never reached.
@@ -174,6 +179,8 @@ impl Nsis {
                 Err(invalid_entry) => {
                     download_interrupted =
                         matches!(invalid_entry, EntryError::UnsupportedPlugin { .. });
+                    unmodeled_initialization_abort =
+                        invalid_entry.is_abort() && state.unmodeled_plugin_called;
                     error!(%invalid_entry);
                     outcome = Outcome::Incomplete;
                 }
@@ -237,8 +244,11 @@ impl Nsis {
             }
         }
 
-        let mut architecture =
-            Option::from(architecture).filter(|&architecture| architecture != Architecture::X86);
+        let mut architecture = if arm64_payload {
+            Some(Architecture::Arm64)
+        } else {
+            Some(architecture).filter(|&architecture| architecture != Architecture::X86)
+        };
 
         for entry in state.file_system.entries().map(FsEntry::name) {
             // If there is an app-64 entry, the app is x64.
@@ -294,14 +304,17 @@ impl Nsis {
                     })
             });
 
-        let literal_arp_entries = if download_interrupted
+        let literal_arp_entries = if (download_interrupted || unmodeled_initialization_abort)
             && state.registry.uninstall_entries().next().is_none()
         {
-            let entries =
-                arp::from_literal_writes(state.entries(), |offset| state.literal_string(offset));
+            let entries = arp::from_literal_writes(
+                state.entries(),
+                |offset| state.literal_string(offset),
+                unmodeled_initialization_abort,
+            );
             if !entries.is_empty() {
                 warn!(
-                    "Recovered literal ARP identity from compiled registry writes after an unsupported download; installation-dependent values remain omitted"
+                    "Recovered literal ARP identity from compiled registry writes after an incomplete simulation"
                 );
             }
             entries
@@ -328,6 +341,23 @@ impl Nsis {
             .uninstall_entries()
             .find_map(|(_, _, values)| Registry::uninstall_value(values, DISPLAY_NAME))
     }
+}
+
+fn has_arm64_payload(entries: &[Entry], decode: impl Fn(i32) -> String) -> bool {
+    let mut arm64 = false;
+    for entry in entries {
+        if let Entry::ExtractFile { name, .. } = entry {
+            // electron-builder names each embedded archive after its payload architecture.
+            let name = decode(name.get());
+            let file_name = name.rsplit(['\\', '/']).next().unwrap_or_default();
+            match file_name.to_ascii_lowercase().as_str() {
+                "app-arm64.7z" | "app-arm64.zip" => arm64 = true,
+                "app-32.7z" | "app-32.zip" | "app-64.7z" | "app-64.zip" => return false,
+                _ => {}
+            }
+        }
+    }
+    arm64
 }
 
 impl Installers for Nsis {
@@ -442,10 +472,35 @@ impl Installers for Nsis {
 #[cfg(test)]
 mod tests {
     use registry::RegRoot;
+    use zerocopy::{I32, U64};
 
     use super::*;
 
     const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Test.App";
+
+    #[test]
+    fn only_an_arm64_payload_changes_the_simulated_native_architecture() {
+        let names = [
+            r"Plugins\app-ARM64.7z",
+            "app-64.7z",
+            "example.exe",
+            "app-32.7z",
+        ];
+        let extract = |name| Entry::ExtractFile {
+            overwrite_flag: I32::ZERO,
+            name: I32::new(name),
+            position: I32::ZERO,
+            datetime: U64::ZERO,
+            allow_ignore: I32::ZERO,
+        };
+        let detect = |entries: &[Entry]| {
+            has_arm64_payload(entries, |offset| names[offset as usize].to_owned())
+        };
+        assert!(detect(&[extract(0), extract(2)]));
+        assert!(!detect(&[extract(0), extract(1)]));
+        assert!(!detect(&[extract(3), extract(0)]));
+        assert!(!detect(&[extract(2)]));
+    }
 
     fn nsis_with_scope_signals(root: RegRoot, install_directory: &str) -> Nsis {
         let mut registry = Registry::new();

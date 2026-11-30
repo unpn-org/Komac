@@ -1328,6 +1328,7 @@ impl Entry {
                             "NSISdl download success is assumed; external prerequisites were not downloaded or executed"
                         );
                     } else {
+                        state.unmodeled_plugin_called = true;
                         warn!(%dll_file_name, %function, "Unmodeled installer plugin; subsequent state requires independent validation");
                     }
                     debug!(

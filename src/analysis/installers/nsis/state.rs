@@ -70,6 +70,7 @@ pub struct NsisState<'data> {
     pub last_used_exec_flags: ExecFlags,
     pub status_up_hack: I32<LE>,
     pub mock_caller: MockCaller,
+    pub unmodeled_plugin_called: bool,
     version: NsisVersion,
     string_version: NsisVersion,
     string_cache: RefCell<StringCache<'data>>,
@@ -102,6 +103,7 @@ impl<'data> NsisState<'data> {
             last_used_exec_flags: ExecFlags::new(),
             status_up_hack: I32::ZERO,
             mock_caller: MockCaller::new(),
+            unmodeled_plugin_called: false,
             version: NsisVersion::default(),
             string_version: NsisVersion::default(),
             string_cache: RefCell::new(HashMap::new()),
@@ -783,6 +785,7 @@ mod tests {
             last_used_exec_flags: ExecFlags::new(),
             status_up_hack: I32::ZERO,
             mock_caller: MockCaller::new(),
+            unmodeled_plugin_called: false,
             version: NsisVersion::v3(),
             string_version: NsisVersion::v3(),
             string_cache: RefCell::new(HashMap::new()),
@@ -955,6 +958,25 @@ mod tests {
             );
             assert_eq!(state.exec_flags[ExecFlag::Errors].get(), 1);
         }
+    }
+
+    #[test]
+    fn unknown_plugin_leaves_its_result_unmodeled() {
+        let mut read = |_| Ok(Cursor::new(Vec::new()));
+        let dll = r"Plugins\Unknown.dll";
+        let strings = format!("\0{dll}\0Query\0");
+        let mut state = state(strings.as_bytes(), &[], &mut read);
+        state.stack.push("saved register".into());
+        Entry::RegisterDLL {
+            dll_file_name: I32::new(1),
+            function: I32::new(dll.len() as i32 + 2),
+            display_text: I32::ZERO,
+            no_unload: I32::ZERO,
+        }
+        .execute(&mut state)
+        .unwrap();
+        assert_eq!(state.stack, ["saved register"]);
+        assert!(state.unmodeled_plugin_called);
     }
 
     #[test]

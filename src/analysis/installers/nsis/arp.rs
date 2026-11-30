@@ -1,4 +1,4 @@
-//! Identity evidence for web installers whose simulation stops at a download.
+//! Identity evidence for installers whose simulation stops before registration.
 //! Never execute unreachable writes or assign their hive/scope to the result.
 use std::collections::BTreeMap;
 
@@ -9,8 +9,10 @@ use super::{entry::Entry, registry::Registry};
 pub fn from_literal_writes(
     entries: &[Entry],
     literal: impl Fn(i32) -> Option<String>,
+    require_uninstall_command: bool,
 ) -> AppsAndFeaturesEntries {
     let mut keys = BTreeMap::<String, (String, BTreeMap<String, Option<String>>)>::new();
+    let mut has_uninstall_command = false;
     for entry in entries {
         let Entry::WriteReg {
             root,
@@ -40,13 +42,17 @@ pub fn from_literal_writes(
             return AppsAndFeaturesEntries::default();
         };
         let name = name.to_ascii_lowercase();
+        let is_string = r#type.is_string() || r#type.is_expanded_string();
+        if name == "uninstallstring" && is_string {
+            has_uninstall_command = true;
+        }
         if !matches!(
             name.as_str(),
             "displayname" | "displayversion" | "publisher"
         ) {
             continue;
         }
-        let value = (r#type.is_string() || r#type.is_expanded_string())
+        let value = is_string
             .then(|| literal(value.get()))
             .flatten()
             .filter(|value| !value.is_empty());
@@ -70,6 +76,14 @@ pub fn from_literal_writes(
     let name = fields.remove("displayname").flatten();
     let version = fields.remove("displayversion").flatten();
     let publisher = fields.remove("publisher").flatten();
+    // A generic initialization abort gives less evidence than a known download
+    // interruption. Require a registration command and identifiable metadata.
+    if require_uninstall_command
+        && (!has_uninstall_command
+            || (name.is_none() && (version.is_none() || publisher.is_none())))
+    {
+        return AppsAndFeaturesEntries::default();
+    }
     if name.is_none() && version.is_none() && publisher.is_none() {
         return AppsAndFeaturesEntries::default();
     }
@@ -102,6 +116,7 @@ mod tests {
         Some("Conflicting value"),
         Some(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Other.App"),
         Some(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Test.App\Child"),
+        Some("UninstallString"),
     ];
 
     fn write(key: i32, name: i32, value: i32) -> Entry {
@@ -116,12 +131,14 @@ mod tests {
     }
 
     fn read(entries: &[Entry]) -> AppsAndFeaturesEntries {
-        from_literal_writes(entries, |offset| {
-            TEXT.get(offset as usize)
-                .copied()
-                .flatten()
-                .map(str::to_owned)
-        })
+        from_literal_writes(entries, literal, false)
+    }
+
+    fn literal(offset: i32) -> Option<String> {
+        TEXT.get(offset as usize)
+            .copied()
+            .flatten()
+            .map(str::to_owned)
     }
 
     #[test]
@@ -158,5 +175,18 @@ mod tests {
         assert!(read(&[write(9, 5, 6)]).is_empty());
         assert!(read(&[write(0, 5, 6), write(0, 2, 4)]).is_empty());
         assert!(read(&[write(0, 1, 2)]).is_empty());
+    }
+
+    #[test]
+    fn initialization_recovery_requires_an_uninstall_command_and_identity() {
+        let version = write(0, 3, 4);
+        let publisher = write(0, 5, 6);
+        let command = write(0, 10, 2);
+        assert!(from_literal_writes(&[version, publisher], literal, true).is_empty());
+        assert!(from_literal_writes(&[version, command], literal, true).is_empty());
+        assert_eq!(
+            from_literal_writes(&[version, publisher, command], literal, true),
+            read(&[version, publisher]),
+        );
     }
 }
