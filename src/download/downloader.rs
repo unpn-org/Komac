@@ -15,9 +15,16 @@ use tokio::io::{AsyncWriteExt, BufWriter};
 use winget_types::Sha256String;
 
 use super::{Download, DownloadedFile, Downloads, PreDownload};
-use crate::{
-    analysis::installers::msix_family::app_installer::AppInstaller, i18n::fl, manifests::Url,
-};
+use crate::{analysis::installers::msix_family::app_installer::AppInstaller, manifests::Url};
+
+macro_rules! cli_text {
+    ($english:expr, $($message:tt)+) => {{
+        #[cfg(feature = "cli")]
+        { crate::i18n::fl!($($message)+) }
+        #[cfg(not(feature = "cli"))]
+        { $english }
+    }};
+}
 
 pub struct Downloader {
     client: Client,
@@ -167,7 +174,8 @@ impl Downloader {
             if let Err(err) = res.error_for_status_ref() {
                 bail!(
                     "{}",
-                    fl!(
+                    cli_text!(
+                        format!("{} returned {}", err.url().unwrap(), err.status().unwrap()),
                         "error-download-failed",
                         url = err.url().unwrap().as_str(),
                         status = err.status().unwrap().to_string()
@@ -213,8 +221,11 @@ impl Downloader {
             )?),
         };
 
-        let progress = multi_progress
-            .add(progress_bar.with_message(fl!("downloading", file = download.to_string())));
+        let progress = multi_progress.add(progress_bar.with_message(cli_text!(
+            format!("Downloading {download}"),
+            "downloading",
+            file = download.to_string()
+        )));
 
         // Create a temporary file
         let temp_file = tempfile::tempfile()?;
@@ -276,11 +287,21 @@ impl fmt::Display for ContentTypeError {
             .collect::<Vec<_>>();
         let content_types = match content_types.pop() {
             Some(last) if !content_types.is_empty() => {
-                fl!("list-and", items = content_types.join(", "), last = last)
+                let items = content_types.join(", ");
+                cli_text!(
+                    format!("{items} and {last}"),
+                    "list-and",
+                    items = items,
+                    last = last
+                )
             }
             last => last.unwrap_or_default(),
         };
-        f.write_str(&fl!(
+        f.write_str(&cli_text!(
+            format!(
+                "The content type for {} was {content_types} but an {}, {}, or {} content type was expected",
+                self.download, Downloader::APPLICATION, Downloader::FONT, Downloader::OCTET_STREAM
+            ),
             "error-unexpected-content-type",
             file = self.download.to_string(),
             content_types = content_types,
@@ -295,7 +316,6 @@ impl fmt::Display for ContentTypeError {
 mod tests {
     use reqwest::header::HeaderValue;
     use rstest::rstest;
-    use url::Url;
 
     use super::{ContentTypeError, PreDownload};
 
@@ -307,8 +327,7 @@ mod tests {
         r#""text/html", "text/plain" and "image/png""#
     )]
     fn content_type_list(#[case] content_types: &[&'static str], #[case] expected: &str) {
-        let download =
-            PreDownload::new(Url::parse("https://example.com/setup.exe").unwrap().into());
+        let download = PreDownload::new("https://example.com/setup.exe".parse().unwrap());
         let error = ContentTypeError::new(
             download,
             content_types.iter().copied().map(HeaderValue::from_static),

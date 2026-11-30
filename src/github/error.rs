@@ -6,6 +6,7 @@ use thiserror::Error;
 use winget_types::{ManifestType, PackageIdentifier};
 
 use super::{rest::RestError, upstream, utils::PackagePath};
+#[cfg(feature = "cli")]
 use crate::i18n::fl;
 
 #[derive(Debug, Error)]
@@ -16,22 +17,25 @@ pub enum GitHubError {
     GraphQL(eyre::Error),
     #[error(transparent)]
     Rest(#[from] RestError),
-    #[error("{}", fl!(
+    #[cfg_attr(feature = "cli", error("{}", fl!(
         "error-package-not-found",
         identifier = .0.as_str(),
         upstream = upstream().to_string()
-    ))]
+    )))]
+    #[cfg_attr(not(feature = "cli"), error("{0} does not exist in {upstream}", upstream = upstream()))]
     PackageNonExistent(PackageIdentifier),
-    #[error("{}", fl!(
+    #[cfg_attr(feature = "cli", error("{}", fl!(
         "error-manifest-not-found",
         manifest_type = .r#type.to_string(),
         path = .path.as_str()
-    ))]
+    )))]
+    #[cfg_attr(not(feature = "cli"), error("No {type} manifest was found in {path}"))]
     ManifestNotFound {
         r#type: ManifestType,
         path: PackagePath,
     },
-    #[error("{}", fl!("error-no-valid-files", path = .path.as_str()))]
+    #[cfg_attr(feature = "cli", error("{}", fl!("error-no-valid-files", path = .path.as_str())))]
+    #[cfg_attr(not(feature = "cli"), error("No valid files were found for {path}"))]
     NoValidFiles { path: PackagePath },
     #[error(transparent)]
     Reqwest(#[from] reqwest::Error),

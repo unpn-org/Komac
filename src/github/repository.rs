@@ -3,6 +3,7 @@ use std::{borrow::Cow, fmt, str::FromStr, sync::OnceLock};
 use thiserror::Error;
 
 use super::{GITHUB_HOST, MICROSOFT, WINGET_PKGS};
+#[cfg(feature = "cli")]
 use crate::i18n::fl;
 
 static UPSTREAM: OnceLock<Repository> = OnceLock::new();
@@ -83,7 +84,11 @@ impl fmt::Display for Repository {
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
-#[error("{}", fl!("error-invalid-repository", value = .0.as_str()))]
+#[cfg_attr(feature = "cli", error("{}", fl!("error-invalid-repository", value = .0.as_str())))]
+#[cfg_attr(
+    not(feature = "cli"),
+    error("expected a GitHub repository in the form `owner/name`, but found `{0}`")
+)]
 pub struct RepositoryParseError(String);
 
 impl FromStr for Repository {

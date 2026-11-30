@@ -1,3 +1,4 @@
+#[cfg(feature = "cli")]
 use std::io::Write;
 
 use bon::Builder;
@@ -9,6 +10,7 @@ use super::{
     super::{GitHubError, client::GitHub},
     github_schema as schema,
 };
+#[cfg(feature = "cli")]
 use crate::{
     i18n::fl,
     terminal::{Hyperlinkable, SUPPORTS_HYPERLINKS, success},
@@ -65,6 +67,7 @@ impl PullRequest {
         url
     }
 
+    #[cfg(feature = "cli")]
     pub fn print_success(&self) {
         let mut stdout = anstream::stdout();
 

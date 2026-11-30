@@ -1,10 +1,11 @@
+#[cfg(feature = "cli")]
+use std::time::Duration;
 use std::{
     borrow::Cow,
     collections::BTreeSet,
     fmt::{Display, Formatter},
     num::NonZeroU32,
     str::FromStr,
-    time::Duration,
 };
 
 use bitflags::bitflags;
@@ -13,6 +14,7 @@ use color_eyre::eyre::eyre;
 use cynic::{GraphQlResponse, Id, MutationBuilder, QueryBuilder};
 use futures_util::future::OptionFuture;
 use indexmap::IndexMap;
+#[cfg(feature = "cli")]
 use indicatif::ProgressBar;
 use itertools::Itertools;
 use reqwest::Client;
@@ -32,6 +34,8 @@ use super::{
     local::{files, local_manifests_enabled},
     retry::client,
 };
+#[cfg(feature = "cli")]
+use crate::{github::utils::CommitTitle, i18n::fl};
 use crate::{
     github::{
         github_ref,
@@ -48,18 +52,18 @@ use crate::{
         },
         upstream,
         utils::{
-            CommitTitle, PackagePath, branch_name, commit_title, is_manifest_file,
+            PackagePath, branch_name, commit_title, is_manifest_file,
             pull_request::{Change, Changes},
             pull_request_body,
         },
     },
-    i18n::fl,
     http_headers::default_headers,
     manifests::Manifests,
     traits::FromHtml,
     update_state::UpdateState,
 };
 
+#[cfg(feature = "cli")]
 const SPINNER_TICK_RATE: Duration = Duration::from_millis(50);
 
 bitflags! {
@@ -522,6 +526,7 @@ impl GitHub {
         })
     }
 
+    #[cfg(feature = "cli")]
     #[builder(finish_fn = send)]
     pub async fn remove_version(
         &self,

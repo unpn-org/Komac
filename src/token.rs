@@ -112,7 +112,10 @@ impl TokenManager {
     }
 
     #[builder]
-    pub fn prompt(client: &ClientWithMiddleware, message: Option<&str>) -> InquireResult<SecretString> {
+    pub fn prompt(
+        client: &ClientWithMiddleware,
+        message: Option<&str>,
+    ) -> InquireResult<SecretString> {
         let message = message.map_or_else(|| fl!("prompt-token"), str::to_owned);
 
         tokio::task::block_in_place(|| {

@@ -19,8 +19,8 @@ use winget_types::{
 use crate::{
     commands::utils::{RateLimit, SPINNER_SLOW_TICK_RATE},
     github::client::GitHub,
-    i18n::fl,
     http_headers::default_headers,
+    i18n::fl,
     prompts::text::confirm_prompt,
     token::TokenManager,
 };
