@@ -1,0 +1,100 @@
+[package]
+name = "cli"
+version.workspace = true
+authors = ["Russell Banks"]
+edition.workspace = true
+rust-version.workspace = true
+description = "A manifest creator for winget-pkgs"
+license.workspace = true
+repository = "https://github.com/russellbanks/Komac"
+readme.workspace = true
+documentation = "https://github.com/russellbanks/Komac/blob/main/README.md"
+categories = ["command-line-utilities", "development-tools"]
+keywords = ["winget", "winget-pkgs", "winget-cli", "windows"]
+include = [
+    "**/*.rs",
+    "assets/logo.ico",
+    "i18n.toml",
+    "i18n/**/*.ftl",
+]
+
+[[bin]]
+name = "komac"
+path = "src/main.rs"
+
+[dependencies]
+anstream = "1.0.0"
+bitflags.workspace = true
+bon.workspace = true
+camino.workspace = true
+clap = { version = "4.6.10", features = ["derive", "cargo", "env"] }
+clap_complete = "4.6.12"
+color-eyre.workspace = true
+core.workspace = true
+dirs = "7.0.0"
+fluent-syntax = "0.12.0"
+futures-util.workspace = true
+i18n-embed = { version = "0.16.0", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10.1"
+indicatif = "0.18.6"
+inquire = "0.9.5"
+itertools.workspace = true
+jiff.workspace = true
+keyring-core = "1.1.0"
+open = "5.4.5"
+owo-colors = "4.4.0"
+ratatui = "0.30.2"
+ratatui-textarea = { version = "0.9.4", features = ["search"] }
+rand.workspace = true
+reqwest.workspace = true
+reqwest-middleware.workspace = true
+rust-embed = "8.14.0"
+secrecy.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+strsim.workspace = true
+supports-hyperlinks = "3.2.0"
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-indicatif = "0.3.14"
+tracing-subscriber = "0.3.23"
+tree-sitter-highlight = "0.27.2"
+tree-sitter-yaml = "0.7.2"
+unic-langid = { version = "0.9.6", features = ["likelysubtags"] }
+url.workspace = true
+walkdir = "2.5.1"
+winget-types.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))'.dependencies]
+# The keyring's vendored feature also vendors OpenSSL. Vendor libdbus independently.
+dbus = { version = "0.9.12", features = ["vendored"] }
+dbus-secret-service-keyring-store = "1.0.1"
+
+[target.'cfg(any(target_env = "musl", target_os = "freebsd", target_os = "openbsd"))'.dependencies]
+openssl = { version = "0.10.82", features = ["vendored"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
+
+[features]
+default = ["openssl"]
+openssl = ["dbus-secret-service-keyring-store/crypto-openssl", "core/native-tls", "dep:openssl"]
+rustls = ["dbus-secret-service-keyring-store/crypto-rust", "core/rustls"]
+
+[build-dependencies]
+vergen-gix = { version = "10.0.4", features = ["emit_and_set", "vcs_info"] }
+windows_exe_info.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
+
+[package.metadata.generate-rpm]
+name = "komac"
+assets = [{ source = "target/release/komac", dest = "/usr/bin/komac", mode = "755" }]
