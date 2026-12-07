@@ -1,36 +1,33 @@
-[target.'cfg(any(target_env = "msvc", target_env = "musl"))']
-rustflags = ["-C", "target-feature=+crt-static"]
-
 [target.'cfg(target_arch = "x86_64")']
 rustflags = ["-C", "target-cpu=x86-64-v3"]
-
-# Use Rust's bundled LLD through the musl compiler driver.
-[target.'cfg(all(target_os = "linux", target_env = "musl"))']
-rustflags = ["-Z", "unstable-options", "-C", "linker-flavor=gnu-lld-cc"]
 
 [target.'cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))']
 rustflags = ["-C", "target-cpu=cortex-a76"]
 
-[target.'cfg(all(windows, target_env = "msvc"))']
+[target.'cfg(all(target_os = "linux", target_env = "musl"))']
+rustflags = [
+  "-C", "target-feature=+crt-static",
+  "-Z", "unstable-options",
+  "-C", "linker-features=+lld",
+]
+
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
 linker = "rust-lld"
 
-# Avoid linking with vcruntime140.dll by statically linking everything,
-# and then explicitly linking with ucrtbase.dll dynamically.
-# We do this, because vcruntime140.dll is an optional Windows component.
-[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+# Static link vcruntime140.dll and dynamically link ucrtbase.dll
+# vcruntime140.dll is an optional Windows component
 rustflags = [
+  "-C", "target-feature=+crt-static",
   "-Clink-args=/DEFAULTLIB:ucrt.lib",
   "-Clink-args=/NODEFAULTLIB:vcruntime.lib",
   "-Clink-args=/NODEFAULTLIB:msvcrt.lib",
   "-Clink-args=/NODEFAULTLIB:libucrt.lib",
 ]
 
-# Matching target rustflags are merged; a universal target rule keeps compiler
-# threading enabled alongside architecture- and platform-specific options.
 [target.'cfg(all())']
 rustflags = ["-Z", "threads=0"]
 
 # Use the official crates.io index under a distinct registry identity so the
-# backend adapter can depend on published flate2 without patching itself.
+# backend adapter can depend on published flate2 without patching itself
 [registries.flate2-upstream]
 index = "sparse+https://index.crates.io/"

@@ -15,8 +15,8 @@
 	"main": "index.js",
 	"scripts": {
 		"artifacts": "napi artifacts",
-		"build": "napi build --platform --profile release-node --no-default-features --features node --esm --strip",
-		"build:debug": "napi build --platform --no-default-features --features node --esm",
+		"build": "napi build --manifest-path crates/node/Cargo.toml --output-dir . --platform --release --esm --strip",
+		"build:debug": "napi build --manifest-path crates/node/Cargo.toml --output-dir . --platform --esm",
 		"prepublishOnly": "napi prepublish -t npm --no-gh-release",
 		"preversion": "bun run build && git add .",
 		"version": "napi version"
