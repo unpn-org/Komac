@@ -1,0 +1,73 @@
+[package]
+name = "core"
+description = "Shared installer analysis and manifest operations for Komac"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+include = ["src/**/*.rs", "assets/github.graphql", "build.rs"]
+
+[lib]
+name = "komac_core"
+
+[features]
+native-tls = ["reqwest/native-tls"]
+rustls = ["reqwest/rustls"]
+
+[dependencies]
+base64ct = { version = "1.8.3", features = ["std"] }
+bitflags.workspace = true
+bon.workspace = true
+cab = "0.6.0"
+camino.workspace = true
+codepage = "0.1.3"
+color-eyre.workspace = true
+compact_str = "0.10.0"
+cynic = { version = "3.14.0", features = ["http-reqwest"] }
+encoding_rs = "0.8.44"
+# Pin the backend adapter; its upstream implementation can still update.
+flate2 = { version = "=1.999.0", default-features = false, features = ["zlib-rs", "runtime_detection"] }
+futures-util.workspace = true
+html2text = "0.17.4"
+indexmap.workspace = true
+indextree = "4.9.2"
+inno = "0.7.6"
+itertools.workspace = true
+itoa = "1.0.19"
+jiff.workspace = true
+lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "optimization"] }
+memchr = "2.8.3"
+msi = "0.11.1"
+nt-time = { version = "0.15.0", features = ["jiff"] }
+percent-encoding = "2.3.2"
+quick-xml = { version = "0.42.0", features = ["serialize"] }
+rand.workspace = true
+regex = "1.13.2"
+reqwest.workspace = true
+reqwest-middleware.workspace = true
+reqwest-retry = { version = "0.9.1", default-features = false }
+secrecy.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+serde_json.workspace = true
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["aes256", "bzip2", "ppmd"] }
+sha2.workspace = true
+strsim.workspace = true
+strum = { version = "0.28.0", features = ["derive"] }
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+typed-path = { version = "0.13.0", features = ["serde"] }
+url.workspace = true
+uuid = { version = "1.29.3", features = ["serde", "v4"] }
+winget-types.workspace = true
+zerocopy = { version = "0.8.66", features = ["derive", "std"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64"] }
+
+[build-dependencies]
+cynic-codegen = { version = "3.14.0", features = ["rkyv"] }
+
+[dev-dependencies]
+indoc = "2.0.8"
+rstest.workspace = true

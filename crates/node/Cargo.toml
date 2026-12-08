@@ -1,0 +1,33 @@
+[package]
+name = "node"
+description = "Node.js bindings for Komac"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "anthelion_komac"
+crate-type = ["cdylib"]
+
+[dependencies]
+camino.workspace = true
+color-eyre.workspace = true
+core = { workspace = true, features = ["native-tls"] }
+futures-util.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+napi = { version = "3.16.2", features = ["async"] }
+napi-derive = "3.7.1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+secrecy.workspace = true
+serde-saphyr.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+winget-types.workspace = true
+
+[build-dependencies]
+napi-build = "2.6.0"
+windows_exe_info.workspace = true

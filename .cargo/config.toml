@@ -1,0 +1,33 @@
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["-C", "target-cpu=x86-64-v3"]
+
+[target.'cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))']
+rustflags = ["-C", "target-cpu=cortex-a76"]
+
+[target.'cfg(all(target_os = "linux", target_env = "musl"))']
+rustflags = [
+  "-C", "target-feature=+crt-static",
+  "-Z", "unstable-options",
+  "-C", "linker-features=+lld",
+]
+
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+linker = "rust-lld"
+
+# Static link vcruntime140.dll and dynamically link ucrtbase.dll
+# vcruntime140.dll is an optional Windows component
+rustflags = [
+  "-C", "target-feature=+crt-static",
+  "-Clink-args=/DEFAULTLIB:ucrt.lib",
+  "-Clink-args=/NODEFAULTLIB:vcruntime.lib",
+  "-Clink-args=/NODEFAULTLIB:msvcrt.lib",
+  "-Clink-args=/NODEFAULTLIB:libucrt.lib",
+]
+
+[target.'cfg(all())']
+rustflags = ["-Z", "threads=0"]
+
+# Use the official crates.io index under a distinct registry identity so the
+# backend adapter can depend on published flate2 without patching itself
+[registries.flate2-upstream]
+index = "sparse+https://index.crates.io/"

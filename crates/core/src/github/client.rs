@@ -1,0 +1,696 @@
+use std::{
+    borrow::Cow,
+    collections::BTreeSet,
+    fmt::{Display, Formatter},
+    num::NonZeroU32,
+    str::FromStr,
+};
+
+use bitflags::bitflags;
+use bon::bon;
+use color_eyre::eyre::eyre;
+use cynic::{GraphQlResponse, Id, MutationBuilder, QueryBuilder};
+use futures_util::future::OptionFuture;
+use indexmap::IndexMap;
+use itertools::Itertools;
+use reqwest::Client;
+use reqwest_middleware::ClientWithMiddleware;
+use secrecy::SecretString;
+use serde::de::DeserializeOwned;
+use winget_types::{
+    DefaultLocaleManifest, InstallerManifest, LocaleManifest, Manifest, ManifestType,
+    ManifestTypeWithLocale, PackageIdentifier, PackageVersion, VersionManifest,
+    locale::{License, Publisher, ReleaseNotes, Tag},
+    url::{DecodedUrl, LicenseUrl, PackageUrl, PublisherSupportUrl, PublisherUrl, ReleaseNotesUrl},
+};
+
+use super::{
+    GitHubError,
+    graphql::create_pull_request,
+    local::{files, local_manifests_enabled},
+    retry::client,
+};
+use crate::{
+    github::{
+        github_ref,
+        graphql::{
+            create_commit::{FileAddition, FileDeletion},
+            create_ref::{CreateRef, CreateRefVariables, Ref as CreateBranchRef},
+            get_all_values::{GetAllValues, GetAllValuesGitObject, GetAllValuesVariables, Tree},
+            get_branches::{GetBranches, GetBranchesVariables, PullRequest, RefConnection},
+            get_directory_content::GetDirectoryContentVariables,
+            get_directory_content_with_text::{GetDirectoryContentWithText, TreeEntry},
+            get_repository_info::{GetRepositoryInfo, RepositoryVariables, TargetGitObject},
+            types::GitObjectId,
+            update_refs::{RefUpdate, UpdateRefs, UpdateRefsInput},
+        },
+        upstream,
+        utils::{
+            PackagePath, branch_name, commit_title, is_manifest_file,
+            pull_request::{Change, Changes},
+            pull_request_body,
+        },
+    },
+    http_headers::default_headers,
+    manifests::Manifests,
+    traits::FromHtml,
+    update_state::UpdateState,
+};
+
+bitflags! {
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    pub struct MergeState: u8 {
+        const MERGED = 1 << 0;
+        const CLOSED = 1 << 1;
+    }
+}
+
+impl MergeState {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::MERGED => "merged",
+            Self::CLOSED => "closed",
+            _ => "any",
+        }
+    }
+}
+
+impl Display for MergeState {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match *self {
+                Self::MERGED => "merged",
+                Self::CLOSED => "closed",
+                _ => "merged or closed",
+            }
+        )
+    }
+}
+
+impl From<(bool, bool)> for MergeState {
+    fn from((only_merged, only_closed): (bool, bool)) -> Self {
+        match (only_merged, only_closed) {
+            (true, false) => Self::MERGED,
+            (false, true) => Self::CLOSED,
+            _ => Self::all(),
+        }
+    }
+}
+
+#[derive(Clone)]
+#[repr(transparent)]
+pub struct GitHub(pub(super) ClientWithMiddleware);
+
+#[bon]
+impl GitHub {
+    pub fn new<T>(token: T) -> Result<Self, GitHubError>
+    where
+        T: AsRef<SecretString>,
+    {
+        Self::with_optional_token(Some(token.as_ref()))
+    }
+
+    /// Creates a client that authenticates only if a token is provided.
+    ///
+    /// This is useful for public, read-only endpoints where a token merely
+    /// raises the rate limit.
+    pub fn with_optional_token(token: Option<&SecretString>) -> Result<Self, GitHubError> {
+        Ok(Self(client(
+            Client::builder()
+                .default_headers(default_headers(token))
+                .build()?,
+        )))
+    }
+
+    pub async fn get_manifests(
+        &self,
+        identifier: &PackageIdentifier,
+        latest_version: &PackageVersion,
+        font: bool,
+    ) -> Result<Manifests, GitHubError> {
+        let full_package_path = PackagePath::new(identifier, Some(latest_version), None, font);
+        let content = self
+            .get_directory_content_with_text(
+                upstream().owner(),
+                upstream().name(),
+                &full_package_path,
+            )
+            .await?
+            .collect::<Vec<_>>();
+
+        let version_manifest = content
+            .iter()
+            .find(|file| is_manifest_file::<VersionManifest>(&file.name, identifier, None))
+            .map(|file| serde_saphyr::from_str::<VersionManifest>(&file.text))
+            .ok_or_else(|| GitHubError::ManifestNotFound {
+                r#type: ManifestType::Version,
+                path: full_package_path.clone(),
+            })??;
+
+        let locale_manifests = content
+            .iter()
+            .filter(|file| {
+                is_manifest_file::<LocaleManifest>(
+                    &file.name,
+                    identifier,
+                    Some(version_manifest.default_locale()),
+                )
+            })
+            .map(|file| serde_saphyr::from_str::<LocaleManifest>(&file.text))
+            .collect::<Result<_, _>>()?;
+
+        let default_locale_manifest = content
+            .iter()
+            .find(|file| {
+                is_manifest_file::<DefaultLocaleManifest>(
+                    &file.name,
+                    identifier,
+                    Some(version_manifest.default_locale()),
+                )
+            })
+            .map(|file| serde_saphyr::from_str::<DefaultLocaleManifest>(&file.text))
+            .ok_or_else(|| GitHubError::ManifestNotFound {
+                r#type: ManifestType::DefaultLocale,
+                path: full_package_path.clone(),
+            })??;
+
+        let installer_manifest = content
+            .into_iter()
+            .find(|file| is_manifest_file::<InstallerManifest>(&file.name, identifier, None))
+            .map(|file| serde_saphyr::from_str::<InstallerManifest>(&file.text))
+            .ok_or_else(|| GitHubError::ManifestNotFound {
+                r#type: ManifestType::Installer,
+                path: full_package_path.clone(),
+            })??;
+
+        Ok(Manifests {
+            installer: installer_manifest,
+            default_locale: default_locale_manifest,
+            locales: locale_manifests,
+            version: version_manifest,
+        })
+    }
+
+    async fn get_directory_content_with_text(
+        &self,
+        owner: &str,
+        repo: &str,
+        path: &PackagePath,
+    ) -> Result<impl Iterator<Item = GitHubFile>, GitHubError> {
+        if local_manifests_enabled() {
+            return Ok(files(path.as_str()).await?.into_iter());
+        }
+
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&GetDirectoryContentWithText::build(
+                GetDirectoryContentVariables::new(
+                    &owner,
+                    &repo,
+                    &format!("{}:{path}", github_ref()),
+                ),
+            ))
+            .await?;
+
+        data.and_then(|data| data.repository?.object?.into_tree_entries())
+            .map(|entries| {
+                entries
+                    .into_iter()
+                    .filter_map(|TreeEntry { name, object }| {
+                        object?
+                            .into_blob_text()
+                            .map(|text| GitHubFile::new(name, text))
+                    })
+                    .collect::<Vec<_>>()
+                    .into_iter()
+            })
+            .ok_or_else(|| {
+                GitHubError::graphql_errors(eyre!("failed to get directory content"), errors)
+            })
+    }
+
+    pub async fn get_manifest<T: Manifest + DeserializeOwned>(
+        &self,
+        identifier: &PackageIdentifier,
+        version: &PackageVersion,
+        manifest_type: ManifestTypeWithLocale,
+        font: bool,
+    ) -> Result<T, GitHubError> {
+        let path = PackagePath::new(identifier, Some(version), Some(&manifest_type), font);
+        let content = self
+            .get_file_content(upstream().owner(), upstream().name(), &path)
+            .await?;
+        let manifest = serde_saphyr::from_str::<T>(&content)?;
+        Ok(manifest)
+    }
+
+    #[builder(finish_fn = send)]
+    pub async fn get_winget_pkgs(
+        &self,
+        #[builder(into)] owner: Option<Cow<'_, str>>,
+    ) -> Result<RepositoryData, GitHubError> {
+        self.get_repository_info(
+            owner.as_deref().unwrap_or(upstream().owner()),
+            upstream().name(),
+        )
+        .await
+    }
+
+    async fn get_repository_info(
+        &self,
+        owner: &str,
+        name: &str,
+    ) -> Result<RepositoryData, GitHubError> {
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&GetRepositoryInfo::build(RepositoryVariables::new(
+                owner, name,
+            )))
+            .await?;
+
+        let repository = data.and_then(|data| data.repository).ok_or_else(|| {
+            GitHubError::graphql_errors(
+                eyre!("failed to get {owner}/{name} when getting repository info"),
+                errors.clone(),
+            )
+        })?;
+
+        let default_branch = repository.default_branch_ref.ok_or_else(|| {
+            GitHubError::graphql_errors(
+                eyre!("failed to get default branch ref from {owner}/{name} when getting repository info"),
+                errors.clone(),
+            )
+        })?;
+
+        let commits = default_branch
+            .target
+            .and_then(TargetGitObject::into_commit)
+            .ok_or_else(|| {
+                GitHubError::graphql_errors(
+                    eyre!("failed to get commits from {owner}/{name} when getting repository info"),
+                    errors,
+                )
+            })?;
+
+        Ok(RepositoryData {
+            id: repository.id,
+            owner: repository.owner.login,
+            default_branch_name: default_branch.name,
+            default_branch_oid: commits.oid,
+        })
+    }
+
+    pub async fn create_branch(
+        &self,
+        fork_id: &Id,
+        branch_name: &str,
+        oid: GitObjectId,
+    ) -> Result<CreateBranchRef, GitHubError> {
+        let ref_name = format!("refs/heads/{branch_name}");
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&CreateRef::build(
+                CreateRefVariables::builder()
+                    .name(&ref_name)
+                    .oid(oid)
+                    .repository_id(fork_id)
+                    .build(),
+            ))
+            .await?;
+
+        data.and_then(|data| data.create_ref?.ref_).ok_or_else(|| {
+            GitHubError::graphql_errors(eyre!("failed to create branch {branch_name}"), errors)
+        })
+    }
+
+    pub async fn get_branches<T: AsRef<str>>(
+        &self,
+        user: T,
+        merge_state: MergeState,
+    ) -> Result<(IndexMap<PullRequest, String>, Id), GitHubError> {
+        let user = user.as_ref();
+
+        let mut pr_branch_map = IndexMap::new();
+        let mut cursor = None;
+
+        loop {
+            let GraphQlResponse { data, errors } = self
+                .run_graphql_with_retry(&GetBranches::build(GetBranchesVariables {
+                    owner: user,
+                    name: upstream().name(),
+                    cursor: cursor.as_deref(),
+                }))
+                .await?;
+
+            let repository = data.and_then(|data| data.repository).ok_or_else(|| {
+                GitHubError::graphql_errors(eyre!("failed to get fork"), errors.clone())
+            })?;
+
+            let default_branch = repository.default_branch_ref.ok_or_else(|| {
+                GitHubError::graphql_errors(
+                    eyre!("failed to get fork's default branch"),
+                    errors.clone(),
+                )
+            })?;
+
+            let RefConnection {
+                branches,
+                page_info,
+            } = repository.refs.ok_or_else(|| {
+                GitHubError::graphql_errors(eyre!("failed to get fork's branches"), errors)
+            })?;
+
+            for branch in branches.into_iter().filter(|branch| {
+                branch.name != default_branch.name && branch.open_pull_requests.total_count == 0
+            }) {
+                if let Some(pull_request) = branch
+                    .closed_or_merged_pull_requests
+                    .pull_requests
+                    .into_iter()
+                    .filter(|pull_request| match merge_state {
+                        MergeState::MERGED => pull_request.state.is_merged(),
+                        MergeState::CLOSED => pull_request.state.is_closed(),
+                        _ => !pull_request.state.is_open(),
+                    })
+                    .find(|pull_request| {
+                        upstream().matches_full_name(&pull_request.repository.name_with_owner)
+                    })
+                {
+                    pr_branch_map.insert(pull_request, branch.name);
+                }
+            }
+
+            if page_info.has_next_page {
+                cursor = page_info.end_cursor;
+            } else {
+                return Ok((pr_branch_map, repository.id));
+            }
+        }
+    }
+
+    pub async fn delete_branches<I, T>(
+        &self,
+        repository_id: &Id,
+        branch_names: I,
+    ) -> Result<(), GitHubError>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<String>,
+    {
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&UpdateRefs::build(UpdateRefsInput::new(
+                RefUpdate::delete_branches(branch_names),
+                repository_id,
+            )))
+            .await?;
+
+        if data.is_some() {
+            Ok(())
+        } else {
+            Err(GitHubError::graphql_errors(
+                eyre!("failed to delete branches"),
+                errors,
+            ))
+        }
+    }
+
+    pub fn get_all_values_from_url(
+        &self,
+        url: DecodedUrl,
+    ) -> OptionFuture<impl Future<Output = Result<GitHubValues, GitHubError>> + Sized> {
+        url.path_segments()
+            .and_then(|mut parts| {
+                let _file_name = parts.next_back()?;
+                let builder = self
+                    .get_all_values()
+                    .owner(parts.next()?.to_owned())
+                    .repo(parts.next()?.to_owned());
+                let _releases = parts.next()?;
+                let _download = parts.next()?;
+                Some(builder.tag_name(parts.join("/")).send())
+            })
+            .into()
+    }
+
+    #[builder(finish_fn = send)]
+    pub async fn get_all_values<'a>(
+        &self,
+        #[builder(into)] owner: Cow<'a, str>,
+        #[builder(into)] repo: Cow<'a, str>,
+        #[builder(into)] tag_name: Cow<'a, str>,
+    ) -> Result<GitHubValues, GitHubError> {
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&GetAllValues::build(GetAllValuesVariables {
+                name: &repo,
+                owner: &owner,
+                tag_name: &tag_name,
+            }))
+            .await?;
+
+        let repository = data.and_then(|data| data.repository).ok_or_else(|| {
+            GitHubError::graphql_errors(
+                eyre!("failed to get repository for {owner}/{repo}"),
+                errors.clone(),
+            )
+        })?;
+
+        let object = repository.object.ok_or_else(|| {
+            GitHubError::graphql_errors(
+                eyre!("failed to get repository Git object from {owner}/{repo}"),
+                errors,
+            )
+        })?;
+
+        let license_url = match object {
+            GetAllValuesGitObject::Tree(Tree { entries }) => entries
+                .into_iter()
+                .filter_map(|entry| (entry.type_ == "blob").then_some(entry.name))
+                .find(|name| {
+                    name.rfind('.').map_or_else(
+                        || name.to_ascii_lowercase(),
+                        |dot_index| name[..dot_index].to_ascii_lowercase(),
+                    ) == "license"
+                })
+                .and_then(|name| {
+                    format!("https://github.com/{owner}/{repo}/blob/HEAD/{name}")
+                        .parse::<LicenseUrl>()
+                        .ok()
+                }),
+            GetAllValuesGitObject::Unknown => None,
+        };
+
+        let release = repository.release;
+
+        let topics = repository
+            .topics
+            .nodes
+            .into_iter()
+            .flat_map(|topic_node| Tag::new(topic_node.topic.name))
+            .collect::<BTreeSet<_>>();
+
+        let issues_url = if repository.has_issues_enabled {
+            format!("https://github.com/{owner}/{repo}/issues")
+                .parse::<PublisherSupportUrl>()
+                .ok()
+        } else {
+            None
+        };
+
+        Ok(GitHubValues {
+            description: repository.description,
+            publisher: Publisher::from_str(repository.owner.login.as_str()).ok(),
+            publisher_url: PublisherUrl::from_str(repository.owner.url.as_str())?,
+            issues_url,
+            license: repository
+                .license_info
+                .and_then(|license| {
+                    (!license.is_pseudo).then(|| license.spdx_id.unwrap_or(license.key))
+                })
+                .and_then(|license| License::new(license).ok()),
+            license_url,
+            package_url: repository.url.as_str().parse::<PackageUrl>()?,
+            release_notes: release
+                .as_ref()
+                .and_then(|release| ReleaseNotes::from_html(release.description_html.as_ref()?)),
+            release_notes_url: release
+                .and_then(|release| release.url.as_str().parse::<ReleaseNotesUrl>().ok()),
+            topics,
+        })
+    }
+
+    #[builder(finish_fn = send)]
+    pub async fn remove_version(
+        &self,
+        identifier: &PackageIdentifier,
+        version: &PackageVersion,
+        reason: &str,
+        fork: &RepositoryData,
+        winget_pkgs: &RepositoryData,
+        font: bool,
+        #[builder(default)] issue_resolves: &[NonZeroU32],
+    ) -> Result<create_pull_request::PullRequest, GitHubError> {
+        let branch_name = branch_name(identifier, version);
+        let pull_request_branch = self
+            .create_branch(
+                &fork.id,
+                &branch_name,
+                winget_pkgs.default_branch_oid.clone(),
+            )
+            .await?;
+        let commit_title = commit_title(identifier, version, UpdateState::RemoveVersion);
+        let deletions = self
+            .get_directory_content()
+            .owner(&fork.owner)
+            .branch_name(&branch_name)
+            .path(&PackagePath::new(identifier, Some(version), None, font))
+            .call()
+            .await?
+            .map(FileDeletion::new)
+            .collect::<Vec<_>>();
+        let _commit_url = self
+            .commit()
+            .branch_id(&pull_request_branch.id)
+            .head_sha(pull_request_branch.target.ok_or_else(|| {
+                GitHubError::GraphQL(eyre!(
+                    "branch {} was created without a target commit",
+                    pull_request_branch.name
+                ))
+            })?)
+            .message(&commit_title)
+            .deletions(deletions)
+            .create()
+            .await?;
+        self.create_pull_request(
+            &winget_pkgs.id,
+            &fork.id,
+            &format!("{}:{}", fork.owner, pull_request_branch.name),
+            &winget_pkgs.default_branch_name,
+            &commit_title,
+            &pull_request_body()
+                .issue_resolves(issue_resolves)
+                .alternative_text(reason)
+                .build(),
+            false,
+        )
+        .await
+    }
+
+    #[builder(finish_fn = send)]
+    pub async fn add_version(
+        &self,
+        identifier: &PackageIdentifier,
+        version: &PackageVersion,
+        versions: Option<&BTreeSet<PackageVersion>>,
+        changes: Changes,
+        replace_version: Option<&PackageVersion>,
+        issue_resolves: &[NonZeroU32],
+        #[builder(default)] automated: bool,
+        #[builder(default)] draft: bool,
+        created_with: Option<&str>,
+        created_with_url: Option<&DecodedUrl>,
+    ) -> Result<create_pull_request::PullRequest, GitHubError> {
+        let font = changes
+            .iter()
+            .any(|change| change.path().starts_with("fonts/"));
+        let (current_user, winget_pkgs) =
+            tokio::try_join!(self.get_username(), self.get_winget_pkgs().send())?;
+        let fork = self.get_winget_pkgs().owner(&current_user).send().await?;
+        let branch_name = branch_name(identifier, version);
+        let pull_request_branch = self
+            .create_branch(&fork.id, &branch_name, winget_pkgs.default_branch_oid)
+            .await?;
+        let commit_title = commit_title(identifier, version, UpdateState::get(version, versions));
+        let additions = changes
+            .iter()
+            .map(|Change { path, manifest }| FileAddition::new(path, manifest))
+            .collect::<Vec<_>>();
+        let deletions = if replace_version.is_some() {
+            self.get_directory_content()
+                .owner(&current_user)
+                .branch_name(&branch_name)
+                .path(&PackagePath::new(identifier, replace_version, None, font))
+                .call()
+                .await?
+                .map(FileDeletion::new)
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        let _commit_url = self
+            .commit()
+            .branch_id(&pull_request_branch.id)
+            .head_sha(pull_request_branch.target.ok_or_else(|| {
+                GitHubError::GraphQL(eyre!(
+                    "branch {} was created without a target commit",
+                    pull_request_branch.name
+                ))
+            })?)
+            .message(&commit_title)
+            .additions(additions)
+            .deletions(deletions)
+            .create()
+            .await?;
+        self.create_pull_request(
+            &winget_pkgs.id,
+            &fork.id,
+            &format!("{current_user}:{}", pull_request_branch.name),
+            &winget_pkgs.default_branch_name,
+            &commit_title,
+            &pull_request_body()
+                .issue_resolves(issue_resolves)
+                .automated(automated)
+                .maybe_created_with(created_with)
+                .maybe_created_with_url(created_with_url)
+                .build(),
+            draft,
+        )
+        .await
+    }
+}
+
+pub struct GitHubValues {
+    pub description: Option<String>,
+    pub publisher: Option<Publisher>,
+    pub publisher_url: PublisherUrl,
+    pub issues_url: Option<PublisherSupportUrl>,
+    pub license: Option<License>,
+    pub license_url: Option<LicenseUrl>,
+    pub package_url: PackageUrl,
+    pub release_notes: Option<ReleaseNotes>,
+    pub release_notes_url: Option<ReleaseNotesUrl>,
+    pub topics: BTreeSet<Tag>,
+}
+
+impl GitHubValues {
+    /// The release's URL, only when the release has notes for it to point to.
+    pub const fn release_notes_url(&self) -> Option<&ReleaseNotesUrl> {
+        match self.release_notes {
+            Some(_) => self.release_notes_url.as_ref(),
+            None => None,
+        }
+    }
+}
+
+pub struct GitHubFile {
+    pub name: String,
+    pub text: String,
+}
+
+impl GitHubFile {
+    pub fn new<T, S>(name: T, text: S) -> Self
+    where
+        T: Into<String>,
+        S: Into<String>,
+    {
+        Self {
+            name: name.into(),
+            text: text.into(),
+        }
+    }
+}
+
+pub struct RepositoryData {
+    pub id: Id,
+    pub owner: String,
+    pub default_branch_name: String,
+    pub default_branch_oid: GitObjectId,
+}

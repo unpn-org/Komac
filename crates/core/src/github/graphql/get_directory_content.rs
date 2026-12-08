@@ -1,0 +1,179 @@
+use std::fmt;
+
+use bon::bon;
+use color_eyre::eyre::eyre;
+use cynic::{GraphQlResponse, QueryBuilder};
+
+use super::{
+    super::{GitHubError, client::GitHub, upstream, utils::PackagePath},
+    GetFileContent, github_schema as schema,
+};
+use crate::github::{
+    github_ref,
+    local::{local_manifests_enabled, paths, read_file},
+};
+
+#[derive(cynic::QueryVariables)]
+pub struct GetDirectoryContentVariables<'a> {
+    owner: &'a str,
+    name: &'a str,
+    expression: &'a str,
+}
+
+impl<'a> GetDirectoryContentVariables<'a> {
+    pub fn new<O, N, E>(owner: &'a O, name: &'a N, expression: &'a E) -> Self
+    where
+        O: AsRef<str>,
+        N: AsRef<str>,
+        E: AsRef<str>,
+    {
+        Self {
+            owner: owner.as_ref(),
+            name: name.as_ref(),
+            expression: expression.as_ref(),
+        }
+    }
+}
+
+#[derive(cynic::QueryFragment)]
+pub struct Tree {
+    #[cynic(flatten)]
+    pub entries: Vec<TreeEntry>,
+}
+
+#[derive(cynic::QueryFragment)]
+pub struct TreeEntry {
+    pub path: Option<String>,
+}
+
+#[derive(cynic::QueryFragment)]
+#[cynic(graphql_type = "Query", variables = "GetDirectoryContentVariables")]
+pub struct GetDirectoryContent {
+    #[arguments(owner: $owner, name: $name)]
+    pub repository: Option<Repository>,
+}
+
+#[derive(cynic::QueryFragment)]
+#[cynic(variables = "GetDirectoryContentVariables")]
+pub struct Repository {
+    #[arguments(expression: $expression)]
+    pub object: Option<TreeGitObject>,
+}
+
+#[derive(cynic::InlineFragments)]
+#[cynic(graphql_type = "GitObject")]
+pub enum TreeGitObject {
+    Tree(Tree),
+    #[cynic(fallback)]
+    Unknown,
+}
+
+impl TreeGitObject {
+    pub fn into_entries(self) -> Option<Vec<TreeEntry>> {
+        match self {
+            Self::Tree(tree) => Some(tree.entries),
+            Self::Unknown => None,
+        }
+    }
+}
+
+#[bon]
+impl GitHub {
+    pub async fn get_file_content<O, R, P>(
+        &self,
+        owner: O,
+        repo: R,
+        path: P,
+    ) -> Result<String, GitHubError>
+    where
+        O: AsRef<str>,
+        R: AsRef<str>,
+        P: fmt::Display,
+    {
+        if local_manifests_enabled() {
+            return read_file(path.to_string()).await;
+        }
+
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&GetFileContent::build(GetDirectoryContentVariables::new(
+                &owner,
+                &repo,
+                &format!("{}:{path}", github_ref()),
+            )))
+            .await?;
+
+        data.and_then(|data| data.repository?.object?.into_blob_text())
+            .ok_or_else(|| GitHubError::graphql_errors(eyre!("failed to get {path}"), errors))
+    }
+
+    #[builder]
+    pub async fn get_directory_content(
+        &self,
+        #[builder(default = upstream().owner())] owner: &str,
+        #[builder(default = upstream().name())] repo: &str,
+        #[builder(default = "HEAD")] branch_name: &str,
+        path: &PackagePath,
+    ) -> Result<impl Iterator<Item = String>, GitHubError> {
+        if local_manifests_enabled() {
+            return Ok(paths(path.as_str()).await?.into_iter());
+        }
+
+        let expression = format!("{branch_name}:{path}");
+        let GraphQlResponse { data, errors } = self
+            .run_graphql_with_retry(&GetDirectoryContent::build(
+                GetDirectoryContentVariables::new(&owner, &repo, &expression),
+            ))
+            .await?;
+        let entries = data
+            .and_then(|data| data.repository?.object?.into_entries())
+            .ok_or_else(|| {
+                GitHubError::graphql_errors(
+                    eyre!("failed to get {path} in {branch_name} from {owner}/{repo}"),
+                    errors,
+                )
+            })?;
+
+        Ok(entries
+            .into_iter()
+            .filter_map(|entry| entry.path)
+            .collect::<Vec<_>>()
+            .into_iter())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cynic::QueryBuilder;
+    use indoc::indoc;
+
+    use super::{
+        super::super::{MICROSOFT, WINGET_PKGS},
+        GetDirectoryContent, GetDirectoryContentVariables,
+    };
+
+    #[test]
+    fn get_directory_content_output() {
+        const GET_DIRECTORY_CONTENT_QUERY: &str = indoc! {r#"
+            query GetDirectoryContent($owner: String!, $name: String!, $expression: String!) {
+              repository(owner: $owner, name: $name) {
+                object(expression: $expression) {
+                  __typename
+                  ... on Tree {
+                    entries {
+                      path
+                    }
+                  }
+                }
+              }
+            }
+        "#};
+
+        let operation = GetDirectoryContent::build(GetDirectoryContentVariables::new(
+            &MICROSOFT,
+            &WINGET_PKGS,
+            &"",
+        ));
+
+        assert_eq!(operation.query, GET_DIRECTORY_CONTENT_QUERY);
+    }
+}
