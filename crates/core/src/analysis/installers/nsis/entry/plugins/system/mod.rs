@@ -128,13 +128,13 @@ impl MockCaller {
         if std::env::var_os("KOMAC_NSIS_NATIVE_ARCH").is_none() {
             match target_architecture {
                 Some(winget_types::installer::Architecture::X86) => {
-                    environment.native_machine = 0x14c
+                    environment.native_machine = 0x14c;
                 }
                 Some(winget_types::installer::Architecture::X64) => {
-                    environment.native_machine = 0x8664
+                    environment.native_machine = 0x8664;
                 }
                 Some(winget_types::installer::Architecture::Arm64) => {
-                    environment.native_machine = 0xaa64
+                    environment.native_machine = 0xaa64;
                 }
                 _ if environment.process_machine == 0xaa64 => environment.native_machine = 0xaa64,
                 _ => {}
@@ -147,7 +147,7 @@ impl MockCaller {
         let mut shared = vec![0; 4096];
         shared[0x2c..0x2e].copy_from_slice(&0x14cu16.to_le_bytes());
         shared[0x2e..0x30].copy_from_slice(&environment.native_machine.to_le_bytes());
-        self.engine.memory.map_shared(0x7ffe0000, shared);
+        self.engine.memory.map_shared(0x7ffe_0000, shared);
     }
 
     pub fn advance_time(&mut self, milliseconds: u64) {

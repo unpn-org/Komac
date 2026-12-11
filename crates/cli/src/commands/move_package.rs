@@ -19,6 +19,7 @@ use crate::{
 /// Creates two independent pull requests per version: one adding the new identifier,
 /// and one removing the old identifier.
 #[derive(Parser)]
+#[expect(clippy::struct_excessive_bools, reason = "CLI flags")]
 pub struct MovePackage {
     /// The existing package identifier
     #[arg(value_name = "OLD_PACKAGE_IDENTIFIER")]

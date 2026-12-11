@@ -111,10 +111,10 @@ mod tests {
         ];
         let words = [
             4u32,
-            0xdeadbeef,
-            0x6c6c754e,
-            0x74666f73,
-            0x74736e49,
+            0xdead_beef,
+            0x6c6c_754e,
+            0x7466_6f73,
+            0x7473_6e49,
             6000,
             28 + 4 + packed.len() as u32,
         ];
@@ -126,9 +126,9 @@ mod tests {
         assert_eq!(decoded.compression, Compression::Lzma2);
         assert!(!decoded.is_solid);
         assert_eq!(decoded.data, b"header".repeat(1000));
-        let mut decoder = Decoder::new_lzma2(Cursor::new(packed)).unwrap();
+        let mut raw_stream = Decoder::new_lzma2(Cursor::new(packed)).unwrap();
         let mut data = Vec::new();
-        decoder.read_to_end(&mut data).unwrap();
+        raw_stream.read_to_end(&mut data).unwrap();
         assert_eq!(data, b"header".repeat(1000));
         // A hostile 4-GiB dictionary must be rejected before allocation.
         assert!(Decoder::new_lzma2(Cursor::new([40])).is_err());

@@ -14,6 +14,7 @@ use super::github_schema as schema;
 pub struct GitObjectId(String);
 
 impl GitObjectId {
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -43,6 +44,7 @@ impl Html {
     }
 
     #[inline]
+    #[must_use]
     pub const fn as_bytes(&self) -> &[u8] {
         self.0.as_bytes()
     }

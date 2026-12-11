@@ -185,8 +185,8 @@ impl PrivilegeLevelExt for inno::header::PrivilegeLevel {
     ) -> Option<ElevationRequirement> {
         match self {
             Self::None | Self::PowerUser | Self::Admin => Some(ElevationRequirement::ElevatesSelf),
-            _ if !overrides.is_empty() => Some(ElevationRequirement::ElevatesSelf),
-            _ => None,
+            Self::Lowest if !overrides.is_empty() => Some(ElevationRequirement::ElevatesSelf),
+            Self::Lowest => None,
         }
     }
 

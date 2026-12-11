@@ -19,6 +19,7 @@ pub struct PreDownload(Url);
 impl PreDownload {
     /// Creates a new pre-download from a [`Url`].
     #[inline]
+    #[must_use]
     pub const fn new(url: Url) -> Self {
         Self(url)
     }
@@ -31,6 +32,7 @@ impl PreDownload {
 
     /// Consumes the pre-download, returning its inner [`Url`].
     #[inline]
+    #[must_use]
     pub fn into_url(self) -> Url {
         self.0
     }

@@ -99,7 +99,7 @@ fn name(target: &str) -> Option<(String, &str, Option<bool>)> {
 }
 
 impl Engine {
-    pub fn supports(&self, target: &str) -> bool {
+    pub fn supports(target: &str) -> bool {
         if target.starts_with('*') {
             return true;
         }
@@ -189,6 +189,10 @@ impl Engine {
         }
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Returns a handled failure from API match arms"
+    )]
     fn failure(&mut self, error: u32) -> Option<u64> {
         self.last_error = error;
         Some(0)
@@ -223,10 +227,6 @@ impl Engine {
             0x2c => Some("%CommonProgramFiles(x86)%"),
             _ => None,
         }
-    }
-
-    fn folder_guid(&self, guid: &str) -> Option<&'static str> {
-        known_folder_path(guid)
     }
 
     fn env_value(&self, key: &str, kernel: &Kernel32) -> Option<String> {
@@ -308,8 +308,10 @@ impl Engine {
         let base = context
             .variables
             .get(&(Variables::NUM_REGISTERS + PredefinedVar::OutDir as usize))
-            .map(|value| value.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "%Temp%".to_owned());
+            .map_or_else(
+                || "%Temp%".to_owned(),
+                |value| value.to_string_lossy().into_owned(),
+            );
         Some(
             Utf8WindowsPath::new(&base)
                 .join(path)
@@ -347,12 +349,13 @@ impl Engine {
         self.memory.write(pointer, &vec![0; size])?;
         self.memory.put_number(pointer, size as u64, 4)?;
         for (offset, value) in [(4, version.0), (8, version.1), (12, version.2), (16, 2)] {
-            self.memory.put_number(pointer + offset, value as u64, 4)?;
+            self.memory
+                .put_number(pointer + offset, u64::from(value), 4)?;
         }
         if size > base {
             self.memory.put_number(pointer + base as u64 + 6, 1, 1)?;
         }
-        Some(if rtl { 0 } else { 1 })
+        Some(u64::from(!rtl))
     }
 
     pub fn dispatch(
@@ -398,12 +401,12 @@ impl Engine {
                 Some(1)
             }
             ("advapi32", "CheckTokenMembership") => {
-                if a(0)? != 0 {
-                    return self.failure(6);
-                }
                 // Match the administrative account used by UserInfo and UAC queries.
                 // Other group memberships require a token model we do not have.
                 const ADMINISTRATORS: &[u8] = &[1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0];
+                if a(0)? != 0 {
+                    return self.failure(6);
+                }
                 if self.memory.read(a(1)?, ADMINISTRATORS.len())? != ADMINISTRATORS {
                     return None;
                 }
@@ -434,14 +437,14 @@ impl Engine {
                     self.memory.put_number(
                         a(1)?,
                         if wow {
-                            self.environment.process_machine as u64
+                            u64::from(self.environment.process_machine)
                         } else {
                             0
                         },
                         2,
                     )?;
                     self.memory
-                        .put_number(a(2)?, self.environment.native_machine as u64, 2)?;
+                        .put_number(a(2)?, u64::from(self.environment.native_machine), 2)?;
                 } else {
                     // The older API does not report x86 emulation on ARM64.
                     self.memory.put_number(
@@ -462,10 +465,10 @@ impl Engine {
                 for (p, v) in args.iter().zip([
                     self.environment.version.0,
                     self.environment.version.1,
-                    self.environment.version.2 | 0xf0000000,
+                    self.environment.version.2 | 0xf000_0000,
                 ]) {
                     if *p != 0 {
-                        self.memory.put_number(*p, v as u64, 4)?;
+                        self.memory.put_number(*p, u64::from(v), 4)?;
                     }
                 }
                 Some(0)
@@ -473,7 +476,7 @@ impl Engine {
             ("kernel32" | "kernelbase", "GetVersion") => {
                 self.assume("os-version");
                 let (major, minor, build) = self.reported_version();
-                Some(((build as u64) << 16) | ((minor as u64) << 8) | major as u64)
+                Some((u64::from(build) << 16) | (u64::from(minor) << 8) | u64::from(major))
             }
             ("kernel32" | "kernelbase", "GetSystemInfo" | "GetNativeSystemInfo") => {
                 self.assume("architecture");
@@ -514,7 +517,7 @@ impl Engine {
                 self.assume("processor-features");
                 Some(u64::from(matches!(a(0)?, 6 | 10 | 13 | 17 | 23 | 36 | 39)))
             }
-            ("kernel32" | "kernelbase", "GetLastError") => Some(self.last_error as u64),
+            ("kernel32" | "kernelbase", "GetLastError") => Some(u64::from(self.last_error)),
             ("kernel32" | "kernelbase", "SetLastError") => {
                 self.last_error = a(0)? as u32;
                 Some(0)
@@ -545,7 +548,7 @@ impl Engine {
             }
             ("kernel32" | "kernelbase", "ReleaseMutex" | "WaitForSingleObject") => {
                 if self.handles.contains_key(&a(0)?) {
-                    Some(if function == "ReleaseMutex" { 1 } else { 0 })
+                    Some(u64::from(function == "ReleaseMutex"))
                 } else {
                     self.failure(6)
                 }
@@ -628,8 +631,10 @@ impl Engine {
                 let command = context
                     .variables
                     .get(&(Variables::NUM_REGISTERS + PredefinedVar::CmdLine as usize))
-                    .map(|value| value.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "\"%Temp%\\installer.exe\"".to_owned());
+                    .map_or_else(
+                        || "\"%Temp%\\installer.exe\"".to_owned(),
+                        |value| value.to_string_lossy().into_owned(),
+                    );
                 self.memory.alloc_string(&command, wide, 8192)
             }
             (
@@ -703,7 +708,7 @@ impl Engine {
                 if function == "GetFullPathName" && a(3)? != 0 {
                     let part = value
                         .rfind('\\')
-                        .map_or(0, |p| value[..p + 1].encode_utf16().count());
+                        .map_or(0, |p| value[..=p].encode_utf16().count());
                     self.memory.put_number(
                         a(3)?,
                         buffer + (part * if wide { 2 } else { 1 }) as u64,
@@ -724,12 +729,10 @@ impl Engine {
                 let value = self.memory.string(a(1)?, wide)?;
                 let capacity = if function == "lstrcpyn" {
                     a(2)? as usize
+                } else if wide {
+                    value.encode_utf16().count() + 1
                 } else {
-                    if wide {
-                        value.encode_utf16().count() + 1
-                    } else {
-                        Memory::encoded(&value, false).len()
-                    }
+                    Memory::encoded(&value, false).len()
                 };
                 self.memory.put_string(a(0)?, &value, wide, capacity)?;
                 Some(a(0)?)
@@ -745,7 +748,7 @@ impl Engine {
                 Some(match left.encode_utf16().cmp(right.encode_utf16()) {
                     std::cmp::Ordering::Less => u64::MAX,
                     std::cmp::Ordering::Equal => 0,
-                    _ => 1,
+                    std::cmp::Ordering::Greater => 1,
                 })
             }
             ("kernel32" | "kernelbase", "MultiByteToWideChar" | "WideCharToMultiByte") => {
@@ -755,7 +758,7 @@ impl Engine {
                 self.assume("virtual-clock");
                 self.environment.ticks = self.environment.ticks.saturating_add(1);
                 Some(if function == "GetTickCount" {
-                    self.environment.ticks as u32 as u64
+                    u64::from(self.environment.ticks as u32)
                 } else {
                     self.environment.ticks
                 })
@@ -832,7 +835,7 @@ impl Engine {
                     return self.failure(6);
                 };
                 let target = format!("{library}::{}", self.memory.string(a(1)?, false)?);
-                if !self.supports(&target) {
+                if !Self::supports(&target) {
                     return None;
                 }
                 let declaration = super::syntax::Declaration::parse(&target)?;
@@ -844,10 +847,10 @@ impl Engine {
             ("kernel32" | "kernelbase", "GetFileAttributes") => {
                 let path = self.memory.string(a(0)?, wide)?;
                 if let Some(attributes) = context.files.attributes(&path) {
-                    Some(attributes as u64)
+                    Some(u64::from(attributes))
                 } else {
                     self.last_error = 2;
-                    Some(u32::MAX as u64)
+                    Some(u64::from(u32::MAX))
                 }
             }
             ("kernel32" | "kernelbase", "GetProductInfo") => {
@@ -863,7 +866,7 @@ impl Engine {
                     "{}",
                     Uuid::from_bytes_le(self.memory.read(a(0)?, 16)?.try_into().ok()?)
                 );
-                let path = self.folder_guid(&guid)?;
+                let path = known_folder_path(&guid)?;
                 self.assume("default-known-folders");
                 let pointer =
                     self.memory
@@ -881,7 +884,7 @@ impl Engine {
                 let path = self.native_folder(folder as u32)?;
                 self.assume("default-known-folders");
                 self.memory.put_string(buffer, path, wide, 260)?;
-                Some(if function == "SHGetFolderPath" { 0 } else { 1 })
+                Some(u64::from(function != "SHGetFolderPath"))
             }
             ("shell32", "SHGetSpecialFolderLocation") => {
                 let path = self.native_folder(a(1)? as u32)?;
@@ -896,8 +899,10 @@ impl Engine {
                 Some(1)
             }
             ("shell32", "SHChangeNotify")
-            | ("ole32", "CoUninitialize" | "CoFreeUnusedLibraries") => Some(0),
-            ("ole32", "CoInitialize" | "CoInitializeEx") => Some(0),
+            | (
+                "ole32",
+                "CoUninitialize" | "CoFreeUnusedLibraries" | "CoInitialize" | "CoInitializeEx",
+            ) => Some(0),
             ("ole32", "CoTaskMemFree") => {
                 if self.memory.free(a(0)?) {
                     Some(0)
@@ -1068,11 +1073,11 @@ impl Engine {
                     if !character.is_ascii() {
                         return None;
                     }
-                    return Some(if upper {
+                    return Some(u64::from(if upper {
                         character.to_ascii_uppercase()
                     } else {
                         character.to_ascii_lowercase()
-                    } as u64);
+                    }));
                 }
                 if buffer {
                     let count = usize::try_from(a(1)?).ok()?;
@@ -1162,7 +1167,7 @@ impl Engine {
                         references,
                     },
                 );
-                Some(references as u64)
+                Some(u64::from(references))
             }
             2 => {
                 let references = references.checked_sub(1)?;
@@ -1178,7 +1183,7 @@ impl Engine {
                         },
                     );
                 }
-                Some(references as u64)
+                Some(u64::from(references))
             }
             20 if matches!(interface, ShellInterface::Link { .. }) => {
                 let ShellInterface::Link { wide } = interface else {

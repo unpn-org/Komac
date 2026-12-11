@@ -83,6 +83,10 @@ impl VSFixedFileInfo {
         (major, minor)
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "Splits each word into two 16-bit components"
+    )]
     pub fn file_version_raw(&self) -> (u16, u16, u16, u16) {
         (
             (self.file_version_ms >> u16::BITS).get() as u16,
@@ -92,6 +96,10 @@ impl VSFixedFileInfo {
         )
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "Splits each word into two 16-bit components"
+    )]
     pub fn product_version_raw(&self) -> (u16, u16, u16, u16) {
         (
             (self.product_version_ms >> u16::BITS).get() as u16,

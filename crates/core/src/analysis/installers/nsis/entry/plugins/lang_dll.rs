@@ -20,7 +20,7 @@ pub(super) fn simulate(
     true
 }
 
-/// Selects the primary installer language using LangDLL's stack convention.
+/// Selects the primary installer language using `LangDLL`'s stack convention.
 pub fn select(stack: &mut Vec<Cow<'_, str>>, language: u16) -> Option<u16> {
     let mut arguments = stack.iter().rev();
     arguments.next()?; // Window title

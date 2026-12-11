@@ -34,8 +34,11 @@ pub fn detect(
     let strings = if strings.starts_with(b"\0\0") {
         decoded = String::from_utf16_lossy(
             &strings
-                .chunks_exact(2)
-                .map(|p| u16::from_le_bytes([p[0], p[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .copied()
+                .map(u16::from_le_bytes)
                 .collect::<Vec<_>>(),
         );
         decoded.as_bytes()
@@ -442,16 +445,14 @@ mod tests {
                         address.set(address.get() + 3);
                     }
                 };
-                match entry {
-                    Entry::StrCmp {
-                        jump_if_equal,
-                        jump_if_not_equal,
-                        ..
-                    } => {
-                        relocate(jump_if_equal);
-                        relocate(jump_if_not_equal);
-                    }
-                    _ => {}
+                if let Entry::StrCmp {
+                    jump_if_equal,
+                    jump_if_not_equal,
+                    ..
+                } = entry
+                {
+                    relocate(jump_if_equal);
+                    relocate(jump_if_not_equal);
                 }
             }
             entries.splice(

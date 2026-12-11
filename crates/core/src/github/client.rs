@@ -66,6 +66,7 @@ bitflags! {
 }
 
 impl MergeState {
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::MERGED => "merged",
@@ -413,6 +414,10 @@ impl GitHub {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keeps the URL lifetime out of the returned future"
+    )]
     pub fn get_all_values_from_url(
         &self,
         url: DecodedUrl,
@@ -662,6 +667,7 @@ pub struct GitHubValues {
 
 impl GitHubValues {
     /// The release's URL, only when the release has notes for it to point to.
+    #[must_use]
     pub const fn release_notes_url(&self) -> Option<&ReleaseNotesUrl> {
         match self.release_notes {
             Some(_) => self.release_notes_url.as_ref(),

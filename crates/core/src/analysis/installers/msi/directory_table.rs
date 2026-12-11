@@ -71,7 +71,7 @@ pub struct DirectoryTable(IndexMap<String, (Option<String>, String)>);
 
 impl DirectoryTable {
     /// Reads the Directory table, expanding any `[Property]` references in `DefaultDir` (such as
-    /// the `[ApplicationFolderName]` used by WiX's `WixUI_Advanced`) with the Property table.
+    /// the `[ApplicationFolderName]` used by `WiX`'s `WixUI_Advanced`) with the Property table.
     pub fn new<R: Read + Seek>(
         msi: &mut Package<R>,
         property_table: &PropertyTable,

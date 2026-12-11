@@ -20,10 +20,10 @@ impl FirstHeaderFinder {
     /// The step size that the searcher will move forward by each iteration.
     const STEP: u64 = 512;
 
-    /// Searches for a [FirstHeader].
+    /// Searches for a [`FirstHeader`].
     ///
-    /// If a [FirstHeader] is found, the reader's position will be at the end of
-    /// the [FirstHeader].
+    /// If a [`FirstHeader`] is found, the reader's position will be at the end of
+    /// the [`FirstHeader`].
     /// If one is not found, the reader's position will be be 1 MiB + 512 B from
     /// the start of the file.
     pub fn find<R: Read + Seek>(mut reader: R, pe: &PE) -> Result<Self, NsisError> {
@@ -54,7 +54,7 @@ impl FirstHeaderFinder {
         Err(NsisError::NotNsisFile)
     }
 
-    /// Returns the offset to the [FirstHeader].
+    /// Returns the offset to the [`FirstHeader`].
     #[expect(unused)]
     #[must_use]
     #[inline]
@@ -62,7 +62,7 @@ impl FirstHeaderFinder {
         self.offset
     }
 
-    /// Returns a reference to the [FirstHeader].
+    /// Returns a reference to the [`FirstHeader`].
     #[must_use]
     #[inline]
     pub const fn first_header(&self) -> &FirstHeader {

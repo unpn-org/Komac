@@ -9,6 +9,7 @@ use super::{INSTALLER_PART, LOCALE_PART, YAML_EXTENSION};
 pub struct PackagePath(String);
 
 impl PackagePath {
+    #[must_use]
     pub fn new(
         identifier: &PackageIdentifier,
         version: Option<&PackageVersion>,
@@ -52,6 +53,7 @@ impl PackagePath {
         Self(result)
     }
 
+    #[must_use]
     pub const fn as_str(&self) -> &str {
         self.0.as_str()
     }
@@ -113,7 +115,7 @@ mod tests {
         assert_eq!(
             PackagePath::new(&identifier, version.as_ref(), manifest_type.as_ref(), false).as_str(),
             expected
-        )
+        );
     }
 
     #[test]

@@ -40,6 +40,7 @@ pub enum BlobObject {
 }
 
 impl BlobObject {
+    #[must_use]
     pub fn into_blob_text(self) -> Option<String> {
         match self {
             Self::Blob(blob) => blob.text,
@@ -57,6 +58,7 @@ pub enum TreeObject {
 }
 
 impl TreeObject {
+    #[must_use]
     pub fn into_tree_entries(self) -> Option<Vec<TreeEntry>> {
         match self {
             Self::Tree(tree) => Some(tree.entries),
@@ -80,7 +82,7 @@ mod tests {
 
     #[test]
     fn get_directory_content_with_text_output() {
-        const GET_DIRECTORY_CONTENT_WITH_TEXT_QUERY: &str = indoc! {r#"
+        const GET_DIRECTORY_CONTENT_WITH_TEXT_QUERY: &str = indoc! {r"
             query GetDirectoryContentWithText($owner: String!, $name: String!, $expression: String!) {
               repository(owner: $owner, name: $name) {
                 object(expression: $expression) {
@@ -99,7 +101,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetDirectoryContentWithText::build(GetDirectoryContentVariables::new(
             &MICROSOFT,

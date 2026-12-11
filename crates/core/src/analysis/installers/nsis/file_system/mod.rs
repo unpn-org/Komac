@@ -49,7 +49,7 @@ impl FileSystem {
         let path = path.as_ref();
 
         let components = path.components().filter(|component| {
-            ![PredefinedVar::InstDir, PredefinedVar::_OutDir]
+            ![PredefinedVar::InstDir, PredefinedVar::InternalOutDir]
                 .iter()
                 .contains(component.as_str())
         });
@@ -238,15 +238,12 @@ impl FileSystem {
                     }
                 }
                 Utf8WindowsComponent::Normal(part) => {
-                    if let Some(directory) = current.children(&self.arena).find(|&id| {
+                    let directory = current.children(&self.arena).find(|&id| {
                         self.arena
                             .get(id)
                             .is_some_and(|item| item.get().name().eq_ignore_ascii_case(part))
-                    }) {
-                        current = directory;
-                    } else {
-                        return None;
-                    }
+                    })?;
+                    current = directory;
                 }
                 _ => {}
             }

@@ -48,13 +48,13 @@ impl Footer {
     const SIGNATURE_OFFSET: usize = offset_of!(Self, signature);
 
     pub fn find<R: Read + Seek>(reader: &mut R) -> Result<Self, AdvancedInstallerError> {
-        const SEARCH_BLOCK_SIZE: usize = 16 * 1024;
+        const SEARCH_BLOCK_SIZE: u16 = 16 * 1024;
 
         let search_start = reader
-            .seek(SeekFrom::End(-(SEARCH_BLOCK_SIZE as i64)))
+            .seek(SeekFrom::End(-i64::from(SEARCH_BLOCK_SIZE)))
             .map_err(|_| AdvancedInstallerError::NotAdvancedInstallerFile)?;
 
-        let mut buf = [0; SEARCH_BLOCK_SIZE];
+        let mut buf = [0; SEARCH_BLOCK_SIZE as usize];
         reader.read_exact(&mut buf)?;
 
         let signature_pos = buf

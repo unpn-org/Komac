@@ -240,15 +240,15 @@ fn match_nodes<'a>(
     locations.insert(source.span.start.byte_offset(), &target.span);
     match (&source.value, &target.value) {
         (Value::Mapping(source), Value::Mapping(target)) => {
-            for pair in source.as_chunks::<2>().0 {
-                if let Some(other) = target
+            for [key, value] in source.as_chunks::<2>().0 {
+                if let Some([other_key, other_value]) = target
                     .as_chunks::<2>()
                     .0
                     .iter()
-                    .find(|other| pair[0].equivalent(&other[0], ""))
+                    .find(|[other_key, _]| key.equivalent(other_key, ""))
                 {
-                    match_nodes(&pair[0], &other[0], locations);
-                    match_nodes(&pair[1], &other[1], locations);
+                    match_nodes(key, other_key, locations);
+                    match_nodes(value, other_value, locations);
                 }
             }
         }

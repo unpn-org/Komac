@@ -86,6 +86,7 @@ impl fmt::Display for Repository {
 pub struct RepositoryParseError(String);
 
 impl RepositoryParseError {
+    #[must_use]
     pub fn value(&self) -> &str {
         &self.0
     }

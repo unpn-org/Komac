@@ -38,7 +38,7 @@ pub struct Submit {
     skip_prompt: bool,
 
     #[arg(short = 'a', long = "all", help = fl!("arg-submit-submit-all"))]
-    submit_all: bool,
+    all: bool,
 
     #[arg(long, help = fl!("arg-submit-resolves"))]
     resolves: Vec<NonZeroU32>,
@@ -115,7 +115,7 @@ impl Submit {
                 return Ok(());
             }
             1 => packages,
-            _ if self.submit_all => packages,
+            _ if self.all => packages,
             _ => MultiSelect::new(&fl!("prompt-select-packages"), packages)
                 .with_page_size(10)
                 .prompt()

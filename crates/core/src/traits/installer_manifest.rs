@@ -9,8 +9,8 @@ use itertools::Itertools;
 use winget_types::{
     Path,
     installer::{
-        AppsAndFeaturesEntry, Architecture, Installer, InstallerManifest, InstallerType,
-        NestedInstallerFiles, NestedInstallerType,
+        AppsAndFeaturesEntry, Architecture, InstallationMetadata, Installer, InstallerManifest,
+        InstallerType, NestedInstallerFiles, NestedInstallerType, Platform, Switches,
     },
     locale::DefaultLocaleManifest,
     url::DecodedUrl,
@@ -218,16 +218,16 @@ impl InstallerManifestExt for InstallerManifest {
             }
             if installer.effective_installer_type() == Some(InstallerType::Portable) {
                 installer.scope = None;
-                installer.switches = Default::default();
+                installer.switches = Switches::default();
                 installer.upgrade_behavior = None;
                 installer.elevation_requirement = None;
-                installer.installation_metadata = Default::default();
+                installer.installation_metadata = InstallationMetadata::default();
             }
             if !matches!(
                 installer.r#type,
                 Some(InstallerType::Msix | InstallerType::Appx)
             ) {
-                installer.platform = Default::default();
+                installer.platform = Platform::default();
             }
             if is_archive_or_portable(installer) {
                 if installer
@@ -867,7 +867,7 @@ mod tests {
                 installer_type,
                 InstallerType::Zip | InstallerType::Portable
             ) {
-                Default::default()
+                winget_types::installer::AppsAndFeaturesEntries::default()
             } else {
                 serde_saphyr::from_str("- ProductCode: shared-arp\n- DisplayName: Native entry")
                     .unwrap()
@@ -1094,7 +1094,7 @@ mod tests {
 
     #[test]
     fn update_preserves_applicable_root_installer_properties() {
-        let properties: serde_json::Value = serde_saphyr::from_str(indoc::indoc! {r#"
+        let properties: serde_json::Value = serde_saphyr::from_str(indoc::indoc! {r"
             MinimumOSVersion: 10.0.19041.0
             InstallerType: zip
             NestedInstallerType: exe
@@ -1149,7 +1149,7 @@ mod tests {
               AuthenticationType: microsoftEntraId
               MicrosoftEntraIdAuthenticationInfo:
                 Resource: https://example.com
-        "#})
+        "})
         .unwrap();
         let mut value = serde_json::to_value(InstallerManifest {
             package_identifier: "Test.Package".parse().unwrap(),

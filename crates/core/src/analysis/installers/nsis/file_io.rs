@@ -171,15 +171,13 @@ impl Files {
         }
         let output = if character {
             unit(start)?.to_string()
+        } else if wide {
+            UTF_16LE
+                .decode_without_bom_handling(&bytes[start..end])
+                .0
+                .into_owned()
         } else {
-            if wide {
-                UTF_16LE
-                    .decode_without_bom_handling(&bytes[start..end])
-                    .0
-                    .into_owned()
-            } else {
-                super::codepage::decode(&bytes[start..end]).into_owned()
-            }
+            super::codepage::decode(&bytes[start..end]).into_owned()
         };
         self.handles.get_mut(&handle)?.position = position;
         Some(output)

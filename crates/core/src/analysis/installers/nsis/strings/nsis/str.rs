@@ -346,7 +346,10 @@ mod tests {
         ] {
             assert_eq!(string.slice(4..7), "rin");
             assert_eq!(string.get(4..9), None);
-            assert_eq!(string.char_at(0).map(|char| char.to_ansi()), Some(b'a'));
+            assert_eq!(
+                string.char_at(0).map(super::super::char::NsisChar::to_ansi),
+                Some(b'a')
+            );
         }
     }
 

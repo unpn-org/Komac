@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use super::{
     engine::{Context, Engine, Handle},
     memory::Memory,
@@ -30,9 +32,9 @@ impl Engine {
                 .iter()
                 .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
                 .collect::<Option<Vec<_>>>()?,
-            _ => return None,
+            RegType::None => return None,
         };
-        Some((u32::from_le(kind as u32) as u64, bytes))
+        Some((u64::from(u32::from_le(kind as u32)), bytes))
     }
 
     fn key(&self, handle: u64, access: u32) -> Option<(RegRoot, String)> {
@@ -155,10 +157,13 @@ impl Engine {
                         RegType::DWord,
                         u32::from_le_bytes(bytes.try_into().ok()?).to_string(),
                     ),
-                    3 => (
-                        RegType::Binary,
-                        bytes.iter().map(|b| format!("{b:02X}")).collect::<String>(),
-                    ),
+                    3 => {
+                        let mut value = String::with_capacity(bytes.len() * 2);
+                        for byte in bytes {
+                            write!(value, "{byte:02X}").ok()?;
+                        }
+                        (RegType::Binary, value)
+                    }
                     _ => return None,
                 };
                 context.registry.insert_typed(root, key, name, value, kind);

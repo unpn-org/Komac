@@ -258,6 +258,7 @@ fn flatten_unbulleted_lists(document: &Handle) {
     }
 }
 
+#[must_use]
 pub fn html_to_plain_text(html: &Html) -> Option<String> {
     // Strings that have whitespace before newlines get escaped and treated as literal strings
     // in YAML so this regex identifies any amount of whitespace and duplicate newlines.

@@ -259,7 +259,7 @@ mod tests {
     fn bounds_lifetimes_aliases_and_encoding_are_enforced() {
         let mut memory = Memory::default();
         let address = memory.alloc(24).unwrap();
-        memory.put_number(address + 4, 0x12345678, 4).unwrap();
+        memory.put_number(address + 4, 0x1234_5678, 4).unwrap();
         assert_eq!(memory.number(address + 5, 2), Some(0x3456));
         assert!(memory.write(address + 23, &[1, 2]).is_none());
         assert!(memory.read(u64::MAX, 1).is_none());

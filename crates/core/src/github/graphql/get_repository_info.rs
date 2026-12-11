@@ -8,6 +8,7 @@ pub struct RepositoryVariables<'a> {
 
 impl<'a> RepositoryVariables<'a> {
     #[inline]
+    #[must_use]
     pub const fn new(owner: &'a str, name: &'a str) -> Self {
         RepositoryVariables { owner, name }
     }
@@ -52,6 +53,7 @@ pub enum TargetGitObject {
 }
 
 impl TargetGitObject {
+    #[must_use]
     pub fn into_commit(self) -> Option<Commit> {
         match self {
             Self::Commit(commit) => Some(commit),
@@ -72,7 +74,7 @@ mod tests {
 
     #[test]
     fn get_repository_info_output() {
-        const GET_REPOSITORY_INFO_QUERY: &str = indoc! {r#"
+        const GET_REPOSITORY_INFO_QUERY: &str = indoc! {r"
             query GetRepositoryInfo($owner: String!, $name: String!) {
               repository(owner: $owner, name: $name) {
                 id
@@ -90,7 +92,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetRepositoryInfo::build(RepositoryVariables {
             owner: MICROSOFT,

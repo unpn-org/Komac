@@ -29,6 +29,7 @@ impl GitRefName {
     ///
     /// For example, `refs/heads/main`.
     #[inline]
+    #[must_use]
     pub const fn is_heads(&self) -> bool {
         self.kind.is_heads()
     }
@@ -37,6 +38,7 @@ impl GitRefName {
     ///
     /// For example, `refs/tags/v1.0.0`.
     #[inline]
+    #[must_use]
     pub const fn is_tags(&self) -> bool {
         self.kind.is_tags()
     }
@@ -45,6 +47,7 @@ impl GitRefName {
     ///
     /// For example, `refs/remotes/origin/main`.
     #[inline]
+    #[must_use]
     pub const fn is_remote(&self) -> bool {
         self.kind.is_remote()
     }
@@ -53,12 +56,14 @@ impl GitRefName {
     ///
     /// For example, `refs/pull/42`.
     #[inline]
+    #[must_use]
     pub const fn is_pull(&self) -> bool {
         self.kind.is_pull()
     }
 
     /// Returns the Git reference kind.
     #[inline]
+    #[must_use]
     pub const fn kind(&self) -> GitRefKind {
         self.kind
     }

@@ -26,7 +26,7 @@ fn check_installer(compressed: &[u8]) {
     assert_eq!(
         entry
             .display_version()
-            .map(|value| value.to_string())
+            .map(std::string::ToString::to_string)
             .as_deref(),
         Some("1.2.3")
     );

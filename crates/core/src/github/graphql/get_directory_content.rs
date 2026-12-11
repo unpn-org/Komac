@@ -69,6 +69,7 @@ pub enum TreeGitObject {
 }
 
 impl TreeGitObject {
+    #[must_use]
     pub fn into_entries(self) -> Option<Vec<TreeEntry>> {
         match self {
             Self::Tree(tree) => Some(tree.entries),
@@ -153,7 +154,7 @@ mod tests {
 
     #[test]
     fn get_directory_content_output() {
-        const GET_DIRECTORY_CONTENT_QUERY: &str = indoc! {r#"
+        const GET_DIRECTORY_CONTENT_QUERY: &str = indoc! {r"
             query GetDirectoryContent($owner: String!, $name: String!, $expression: String!) {
               repository(owner: $owner, name: $name) {
                 object(expression: $expression) {
@@ -166,7 +167,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetDirectoryContent::build(GetDirectoryContentVariables::new(
             &MICROSOFT,

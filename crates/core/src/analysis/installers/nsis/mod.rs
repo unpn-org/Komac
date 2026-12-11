@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "NSIS bytecode and Windows API emulation use fixed-width integers and bit patterns"
+)]
+
 mod arp;
 mod codepage;
 mod entry;
@@ -27,7 +34,7 @@ use registry::Registry;
 use state::NsisState;
 use strsim::levenshtein;
 use tracing::{debug, error, warn};
-use typed_path::{Utf8Component, Utf8WindowsPathBuf};
+use typed_path::{Utf8Component, Utf8WindowsPath, Utf8WindowsPathBuf};
 use variables::Variables;
 use winget_types::{
     LanguageTag,
@@ -74,6 +81,14 @@ impl Nsis {
         pe: &PE,
         target_architecture: Option<Architecture>,
     ) -> Result<Self, NsisError> {
+        enum Outcome {
+            Ready,
+            Success,
+            Failed,
+            Quit,
+            Incomplete,
+        }
+
         let manifest = pe.manifest(&mut reader).ok();
         let finder = FirstHeaderFinder::find(&mut reader, pe)?;
         let first_header = finder.first_header();
@@ -154,13 +169,6 @@ impl Nsis {
             state.str_block,
         );
 
-        enum Outcome {
-            Ready,
-            Success,
-            Failed,
-            Quit,
-            Incomplete,
-        }
         let mut outcome = Outcome::Ready;
         let mut download_interrupted = false;
         let mut unmodeled_initialization_abort = false;
@@ -443,7 +451,7 @@ impl Installers for Nsis {
                                 .eq_ignore_ascii_case(RELATIVE_TEMP_FOLDER)
                         })
                     })
-                    .map(|path| path.to_path_buf()),
+                    .map(Utf8WindowsPath::to_path_buf),
             ),
             ..Installer::default()
         };

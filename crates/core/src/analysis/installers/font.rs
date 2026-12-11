@@ -124,14 +124,14 @@ mod tests {
         bytes[4..6].copy_from_slice(&1u16.to_be_bytes());
         bytes[12..16].copy_from_slice(b"name");
         bytes[20..24].copy_from_slice(&28u32.to_be_bytes());
-        bytes[24..28].copy_from_slice(&(name_table_length as u32).to_be_bytes());
+        bytes[24..28].copy_from_slice(&u32::try_from(name_table_length).unwrap().to_be_bytes());
         bytes[30..32].copy_from_slice(&1u16.to_be_bytes());
         bytes[32..34].copy_from_slice(&18u16.to_be_bytes());
         bytes[34..36].copy_from_slice(&3u16.to_be_bytes());
         bytes[36..38].copy_from_slice(&1u16.to_be_bytes());
         bytes[38..40].copy_from_slice(&0x0409u16.to_be_bytes());
         bytes[40..42].copy_from_slice(&5u16.to_be_bytes());
-        bytes[42..44].copy_from_slice(&(value.len() as u16).to_be_bytes());
+        bytes[42..44].copy_from_slice(&u16::try_from(value.len()).unwrap().to_be_bytes());
         bytes[46..].copy_from_slice(&value);
         bytes
     }

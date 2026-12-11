@@ -24,6 +24,7 @@ pub struct Download {
 
 impl Download {
     /// Creates a new [`Download`] from a [`Url`], a file name, and a [`Response`].
+    #[must_use]
     #[inline]
     pub const fn new(url: Url, file_name: String, response: Response) -> Self {
         Self {
@@ -34,6 +35,7 @@ impl Download {
     }
 
     /// Returns a reference to the download's [`Url`].
+    #[must_use]
     #[inline]
     pub const fn url(&self) -> &Url {
         &self.url
@@ -45,17 +47,19 @@ impl Download {
         &mut self.url
     }
 
+    #[must_use]
     #[inline]
     pub fn file_name(&self) -> &str {
         &self.file_name
     }
 
+    #[must_use]
     #[inline]
-    #[allow(dead_code, reason = "Used by the Node addon")]
     pub fn into_url(self) -> Url {
         self.url
     }
 
+    #[must_use]
     pub fn architecture(&self) -> Option<Architecture> {
         Self::architecture_for(&self.url, &self.file_name)
     }
@@ -74,6 +78,7 @@ impl Download {
     }
 
     /// Returns the last modified response header as a [`Date`].
+    #[must_use]
     pub fn last_modified(&self) -> Option<Date> {
         self.response.as_ref().and_then(|response| {
             response
@@ -86,6 +91,7 @@ impl Download {
     }
 
     /// Returns the content length of the response, if known.
+    #[must_use]
     pub fn content_length(&self) -> Option<u64> {
         self.response.as_ref().and_then(Response::content_length)
     }

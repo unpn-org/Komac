@@ -10,8 +10,8 @@ use crate::analysis::installers::font::{FontAnalysis, FontError};
 
 const TRUETYPE_SIGNATURE: [u8; 4] = [0x00, 0x01, 0x00, 0x00];
 const OPENTYPE_SIGNATURE: [u8; 4] = *b"OTTO";
-const SFNT_HEADER_SIZE: u64 = 12;
-const TABLE_RECORD_SIZE: u64 = 16;
+const SFNT_HEADER_SIZE: u16 = 12;
+const TABLE_RECORD_SIZE: u16 = 16;
 const NAME_HEADER_SIZE: usize = 6;
 const NAME_RECORD_SIZE: usize = 12;
 const FONT_VERSION_NAME_ID: u16 = 5;
@@ -72,7 +72,7 @@ impl FontInfo {
         analysis: FontAnalysis,
         path: &str,
     ) -> Result<Self, FontError> {
-        if file_length < SFNT_HEADER_SIZE {
+        if file_length < u64::from(SFNT_HEADER_SIZE) {
             return Err(FontError::CollectionHeaderOutOfBounds { path: path.into() });
         }
 
@@ -84,7 +84,7 @@ impl FontInfo {
         }
         let face_count = be_u32(&collection_header[4..]);
         let offsets_length = u64::from(face_count) * size_of::<u32>() as u64;
-        if face_count == 0 || offsets_length + SFNT_HEADER_SIZE > file_length {
+        if face_count == 0 || offsets_length + u64::from(SFNT_HEADER_SIZE) > file_length {
             return Err(FontError::InvalidCollectionFaceOffsets { path: path.into() });
         }
 
@@ -181,7 +181,7 @@ fn find_name_table<R: Read + Seek>(
     path: &str,
 ) -> Result<Option<TableRecord>, FontError> {
     let directory_offset = u64::from(directory_offset);
-    let header_end = directory_offset + SFNT_HEADER_SIZE;
+    let header_end = directory_offset + u64::from(SFNT_HEADER_SIZE);
     if header_end > file_length {
         return Err(FontError::TableDirectoryHeaderOutOfBounds { path: path.into() });
     }
@@ -200,7 +200,8 @@ fn find_name_table<R: Read + Seek>(
     }
 
     let table_count = be_u16(&header[4..6]);
-    let directory_length = u64::from(table_count) * TABLE_RECORD_SIZE + SFNT_HEADER_SIZE;
+    let directory_length =
+        u64::from(table_count) * u64::from(TABLE_RECORD_SIZE) + u64::from(SFNT_HEADER_SIZE);
     if directory_offset + directory_length > file_length {
         return Err(FontError::TableDirectoryOutOfBounds { path: path.into() });
     }

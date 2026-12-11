@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn get_viewer_fork_query() {
-        const QUERY: &str = indoc! {r#"
+        const QUERY: &str = indoc! {r"
             query GetViewerFork($upstreamOwner: String!, $upstreamName: String!) {
               upstream: repository(owner: $upstreamOwner, name: $upstreamName) {
                 nameWithOwner
@@ -164,7 +164,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetViewerFork::build(ViewerForkVariables {
             upstream_owner: "microsoft",
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn get_named_fork_query() {
-        const QUERY: &str = indoc! {r#"
+        const QUERY: &str = indoc! {r"
             query GetNamedFork($upstreamOwner: String!, $upstreamName: String!, $forkOwner: String!, $forkName: String!) {
               upstream: repository(owner: $upstreamOwner, name: $upstreamName) {
                 nameWithOwner
@@ -197,7 +197,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetNamedFork::build(NamedForkVariables {
             upstream_owner: "microsoft",

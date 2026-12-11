@@ -7,7 +7,7 @@ use super::strings::{NsisCow, NsisStr, NsisString, PredefinedVar};
 // NSIS large-string builds use at most 8192 native code units.
 pub(super) const MAX_STRING_LENGTH: usize = 8192;
 
-/// Apply StrCpy offsets directly to native ANSI or UTF-16 code units.
+/// Apply `StrCpy` offsets directly to native ANSI or UTF-16 code units.
 pub(super) fn copy_string(source: NsisStr<'_>, max_length: i32, start_position: i32) -> NsisString {
     let count = source.len() as i32;
     let start = if start_position < 0 {

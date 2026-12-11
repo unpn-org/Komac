@@ -50,6 +50,24 @@ impl IntoIterator for Changes {
     }
 }
 
+impl<'a> IntoIterator for &'a Changes {
+    type Item = &'a Change;
+    type IntoIter = slice::Iter<'a, Change>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Changes {
+    type Item = &'a mut Change;
+    type IntoIter = slice::IterMut<'a, Change>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
 #[derive(Clone)]
 pub struct Change {
     pub(crate) path: String,
@@ -106,6 +124,7 @@ impl Change {
     }
 }
 
+#[must_use]
 pub fn convert_to_crlf(input: &str) -> Cow<'_, str> {
     const CR: char = '\r';
     const LF: char = '\n';

@@ -15,7 +15,7 @@ pub(super) fn simulate(
     // NSISdl::download consumes file, URL, and optional switches, then pushes
     // "success" or an error message. Treat downloads as successful so analysis
     // can continue past prerequisite bootstrapper steps.
-    while stack.last().is_some_and(|arg| arg.starts_with("/")) {
+    while stack.last().is_some_and(|arg| arg.starts_with('/')) {
         stack.pop();
     }
     if stack.len() >= 2 {

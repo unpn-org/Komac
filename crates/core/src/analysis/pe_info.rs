@@ -14,6 +14,7 @@ pub struct PeInfo {
 }
 
 impl PeInfo {
+    #[must_use]
     pub fn from_version_info(version_info: &VSVersionInfo<'_>) -> Self {
         Self {
             fixed_file_info: PeFixedFileInfo::from(version_info),

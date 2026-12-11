@@ -62,9 +62,10 @@ impl fmt::Debug for Resource {
             .field(
                 "TypeID",
                 &match self.r#type {
-                    IdOrName::Id(id) => ResourceType::try_from(id)
-                        .map(ResourceType::as_str)
-                        .unwrap_or_else(|_| buffer.format(id)),
+                    IdOrName::Id(id) => match ResourceType::try_from(id) {
+                        Ok(kind) => kind.as_str(),
+                        Err(_) => buffer.format(id),
+                    },
                     IdOrName::Name(ref name) => name,
                 },
             )

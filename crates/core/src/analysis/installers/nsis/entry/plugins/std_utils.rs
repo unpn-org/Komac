@@ -1,4 +1,4 @@
-//! StdUtils operations for the default installer invocation.
+//! `StdUtils` operations for the default installer invocation.
 //!
 //! The default invocation has no command-line switches.
 
@@ -43,7 +43,7 @@ fn keep_drive_root(mut value: String) -> String {
     value
 }
 
-pub fn call<'a>(function: &str, stack: &mut Vec<Cow<'a, str>>) -> bool {
+pub fn call(function: &str, stack: &mut Vec<Cow<'_, str>>) -> bool {
     let required = match function {
         "GetParameter" => 2,
         "TestParameter" | "GetAllParameters" | "ParameterStr" | "NormalizePath"

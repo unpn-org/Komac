@@ -68,7 +68,7 @@ pub struct NewVersion {
 
     /// Run without prompting, using package data from a JSON object
     ///
-    /// Add a Locales array to create additional locale manifests. Each entry requires PackageLocale.
+    /// Add a Locales array to create additional locale manifests. Each entry requires `PackageLocale`.
     #[arg(long, value_name = "JSON")]
     non_interactive: Option<String>,
 

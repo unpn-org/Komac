@@ -105,6 +105,10 @@ impl Downloader {
         headers
     }
 
+    #[expect(
+        clippy::result_large_err,
+        reason = "The error retains download metadata for diagnostics"
+    )]
     fn check_content_types(
         download: &PreDownload,
         content_types: GetAll<HeaderValue>,
@@ -245,10 +249,12 @@ impl ContentTypeError {
 }
 
 impl ContentTypeError {
+    #[must_use]
     pub fn download(&self) -> &PreDownload {
         &self.download
     }
 
+    #[must_use]
     pub const fn expected_types(&self) -> [&'static str; 3] {
         [
             Downloader::APPLICATION,

@@ -55,28 +55,28 @@ mod tests {
     #[rstest]
     #[case::deadbeef_nsisinstall(
         transmute!([
-            U32::<LE>::new(0xDEADBEEF),
-            U32::<LE>::new(0x7369736E),
-            U32::<LE>::new(0x74736E69),
-            U32::<LE>::new(0x006C6C61)
+            U32::<LE>::new(0xDEAD_BEEF),
+            U32::<LE>::new(0x7369_736E),
+            U32::<LE>::new(0x7473_6E69),
+            U32::<LE>::new(0x006C_6C61)
         ]),
         "DEADBEEFnsisinstall\0"
     )]
     #[case::deadbeed_nullsoft_inst(
         transmute!([
-            U32::<LE>::new(0xDEADBEED),
-            U32::<LE>::new(0x6C6C754E),
-            U32::<LE>::new(0x74666F53),
-            U32::<LE>::new(0x74736E49)
+            U32::<LE>::new(0xDEAD_BEED),
+            U32::<LE>::new(0x6C6C_754E),
+            U32::<LE>::new(0x7466_6F53),
+            U32::<LE>::new(0x7473_6E49)
         ]),
         "DEADBEEDNullSoftInst"
     )]
     #[case::deadbeef_nullsoft_inst(
         transmute!([
-            U32::<LE>::new(0xDEADBEEF),
-            U32::<LE>::new(0x6C6C754E),
-            U32::<LE>::new(0x74666F73),
-            U32::<LE>::new(0x74736E49)
+            U32::<LE>::new(0xDEAD_BEEF),
+            U32::<LE>::new(0x6C6C_754E),
+            U32::<LE>::new(0x7466_6F73),
+            U32::<LE>::new(0x7473_6E49)
         ]),
         "DEADBEEFNullsoftInst"
     )]

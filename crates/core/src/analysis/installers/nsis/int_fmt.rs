@@ -148,7 +148,7 @@ mod tests {
             ("%u", -1, false, "4294967295"),
             ("%#x", 16, false, "0x10"),
             ("%% %d", 42, false, "% 42"),
-            ("%u", 4294967296, true, "4294967296"),
+            ("%u", 4_294_967_296, true, "4294967296"),
         ] {
             assert_eq!(
                 format_integer(format, value, wide, true, WINDOWS_1252).as_deref(),

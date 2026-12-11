@@ -170,12 +170,7 @@ impl Parser {
                             self.advance();
                             Literal::Int(num)
                         }
-                        Some(Token::String(s)) => {
-                            let s = s.clone();
-                            self.advance();
-                            Literal::Str(s)
-                        }
-                        Some(Token::Ident(s)) => {
+                        Some(Token::String(s) | Token::Ident(s)) => {
                             let s = s.clone();
                             self.advance();
                             Literal::Str(s)

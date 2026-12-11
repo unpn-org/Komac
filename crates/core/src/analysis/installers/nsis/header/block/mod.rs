@@ -160,7 +160,7 @@ impl BlockHeaders {
         log: bool,
     ) -> Result<(Vec<Entry>, Vec<Option<u64>>), NsisError> {
         let raw = self.entries_block(data);
-        if raw.len() % 36 != 0
+        if !raw.len().is_multiple_of(36)
             || (self[BlockType::Entries].num() != 0
                 && raw.len() / 36 != self[BlockType::Entries].num() as usize)
         {
@@ -238,6 +238,14 @@ impl BlockHeaders {
         data: &'data [u8],
         unicode: bool,
     ) -> Result<Cow<'data, [Entry]>, NsisError> {
+        // Enum validation alone accepts another instruction's operands as
+        // padding. Park inserts opcodes in the middle of the table, so a
+        // wrong layout can otherwise turn WriteUninstaller into Reboot.
+        const PARAM_COUNTS: [usize; 30] = [
+            6, 6, 4, 1, 5, 4, 5, 6, 5, 5, 1, 4, 3, 4, 4, 1, 2, 3, 4, 5, 4, 6, 2, 1, 4, 4, 2, 2, 2,
+            2,
+        ];
+
         let raw = self.entries_block(data);
         for fonts in 0..=2 {
             for log in [false, true] {
@@ -282,13 +290,6 @@ impl BlockHeaders {
                             }
                         }
                     }
-                    // Enum validation alone accepts another instruction's operands as
-                    // padding. Park inserts opcodes in the middle of the table, so a
-                    // wrong layout can otherwise turn WriteUninstaller into Reboot.
-                    const PARAM_COUNTS: [usize; 30] = [
-                        6, 6, 4, 1, 5, 4, 5, 6, 5, 5, 1, 4, 3, 4, 4, 1, 2, 3, 4, 5, 4, 6, 2, 1, 4,
-                        4, 2, 2, 2, 2,
-                    ];
                     if let Some(&count) = opcode
                         .checked_sub(44)
                         .and_then(|index| PARAM_COUNTS.get(index as usize))
@@ -497,7 +498,7 @@ mod tests {
                     let words = [
                         [44 + fonts, 10, 20, 0, 0, 0, 0],
                         [45 + fonts, 30, 40, 0, 0, 0, 0],
-                        [51 + fonts, 0x80000002, 100, 200, 300, 1, 0],
+                        [51 + fonts, 0x8000_0002, 100, 200, 300, 1, 0],
                         [62 + shifted, 11, 123, 9, 10, 0, 0],
                         [63 + shifted + u32::from(log), 0, 0, 0, 1, 7, 0],
                     ];
@@ -524,7 +525,7 @@ mod tests {
 
     #[test]
     fn decodes_bi_instruction_width_and_full_file_offsets() {
-        let words = [20u32, 0, 1, 0x89abcdef, 2, 0x11223344, 0x55667788, 0, 0];
+        let words = [20u32, 0, 1, 0x89ab_cdef, 2, 0x1122_3344, 0x5566_7788, 0, 0];
         let data: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
         let mut blocks = BlockHeaders::default();
         blocks.0[BlockType::Strings as usize].offset = U64::new(data.len() as u64);
@@ -537,8 +538,8 @@ mod tests {
         else {
             panic!("incorrect opcode");
         };
-        assert_eq!(position.get() as u32, 0x89abcdef);
-        assert_eq!(datetime.get(), 0x5566778811223344);
+        assert_eq!(position.get() as u32, 0x89ab_cdef);
+        assert_eq!(datetime.get(), 0x5566_7788_1122_3344);
         assert!(blocks.bi_entries(&data[..35]).is_err());
     }
 

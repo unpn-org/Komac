@@ -199,6 +199,10 @@ mod tests {
         }
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "Keep fake operations deferred until polled"
+    )]
     impl ForkSyncApi for FakeApi {
         type Error = FakeError;
 
@@ -265,13 +269,11 @@ mod tests {
         }
     }
 
-    fn fast_forward() -> Result<MergeResult, &'static str> {
-        Ok(MergeResult::Merged(MergeKind::FastForward))
-    }
+    const FAST_FORWARD: Result<MergeResult, &str> = Ok(MergeResult::Merged(MergeKind::FastForward));
 
     #[tokio::test]
     async fn up_to_date_fork_is_not_merged() {
-        let api = FakeApi::new(Divergence::Identical, fast_forward());
+        let api = FakeApi::new(Divergence::Identical, FAST_FORWARD);
         let observer = RecordingObserver::default();
 
         let report = sync(&api, &request(&upstream(), None), &observer)
@@ -285,7 +287,7 @@ mod tests {
 
     #[tokio::test]
     async fn fork_ahead_is_not_merged() {
-        let api = FakeApi::new(Divergence::Ahead { by: 3 }, fast_forward());
+        let api = FakeApi::new(Divergence::Ahead { by: 3 }, FAST_FORWARD);
 
         let report = sync(
             &api,
@@ -301,7 +303,7 @@ mod tests {
 
     #[tokio::test]
     async fn behind_fork_merges_its_default_branch() {
-        let api = FakeApi::new(Divergence::Behind { by: 5 }, fast_forward());
+        let api = FakeApi::new(Divergence::Behind { by: 5 }, FAST_FORWARD);
         let observer = RecordingObserver::default();
 
         let report = sync(&api, &request(&upstream(), None), &observer)
@@ -407,7 +409,7 @@ mod tests {
 
     #[tokio::test]
     async fn given_branch_is_compared_and_merged() {
-        let api = FakeApi::new(Divergence::Behind { by: 1 }, fast_forward());
+        let api = FakeApi::new(Divergence::Behind { by: 1 }, FAST_FORWARD);
 
         sync(
             &api,
@@ -429,7 +431,7 @@ mod tests {
         let api = FakeApi::with_repositories(
             repositories(Some(remote("microsoft", "winget-pkgs", "master")), None),
             Divergence::Behind { by: 1 },
-            fast_forward(),
+            FAST_FORWARD,
         );
 
         let error = sync(

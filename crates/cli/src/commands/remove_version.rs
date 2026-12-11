@@ -24,6 +24,7 @@ use crate::{
 
 #[derive(Parser)]
 #[command(about = fl!("command-remove"), long_about = fl!("command-remove", "long"))]
+#[expect(clippy::struct_excessive_bools, reason = "CLI flags")]
 pub struct RemoveVersion {
     #[arg(value_name = "PACKAGE_IDENTIFIER", help = fl!("arg-package-identifier"))]
     package_identifier: PackageIdentifier,
@@ -121,7 +122,7 @@ impl RemoveVersion {
             let Some(pull_request) = github
                 .get_existing_pull_request(&self.package_identifier, version, false)
                 .await?
-                .filter(|pull_request| pull_request.is_open())
+                .filter(komac_core::github::graphql::types::PullRequest::is_open)
             else {
                 versions_to_remove.push(version);
                 continue;
@@ -144,26 +145,25 @@ impl RemoveVersion {
             return Ok(());
         }
 
-        let deletion_reason = match self.deletion_reason {
-            Some(reason) => reason,
-            None => {
-                let message = match self.package_version.as_ref() {
-                    Some(version) => fl!(
-                        "prompt-removal-reason",
-                        identifier = self.package_identifier.as_str(),
-                        version = version.to_string()
-                    ),
-                    None => fl!(
-                        "prompt-removal-reason-all",
-                        identifier = self.package_identifier.as_str()
-                    ),
-                };
-                Text::new(&message)
-                    .with_validator(MinLengthValidator::new(Self::MIN_REASON_LENGTH))
-                    .with_validator(MaxLengthValidator::new(Self::MAX_REASON_LENGTH))
-                    .prompt()
-                    .map_err(handle_inquire_error)?
-            }
+        let deletion_reason = if let Some(reason) = self.deletion_reason {
+            reason
+        } else {
+            let message = match self.package_version.as_ref() {
+                Some(version) => fl!(
+                    "prompt-removal-reason",
+                    identifier = self.package_identifier.as_str(),
+                    version = version.to_string()
+                ),
+                None => fl!(
+                    "prompt-removal-reason-all",
+                    identifier = self.package_identifier.as_str()
+                ),
+            };
+            Text::new(&message)
+                .with_validator(MinLengthValidator::new(Self::MIN_REASON_LENGTH))
+                .with_validator(MaxLengthValidator::new(Self::MAX_REASON_LENGTH))
+                .prompt()
+                .map_err(handle_inquire_error)?
         };
         let should_remove_manifest = self.submit
             || confirm_prompt(&match self.package_version.as_ref() {

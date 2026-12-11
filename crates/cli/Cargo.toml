@@ -18,6 +18,9 @@ include = [
     "i18n/**/*.ftl",
 ]
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "komac"
 path = "src/main.rs"

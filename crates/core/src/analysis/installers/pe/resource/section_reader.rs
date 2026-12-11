@@ -90,7 +90,9 @@ impl<R: Read + Seek> Read for SectionReader<R> {
         }
 
         // Limit read to remaining bytes in section
-        let to_read = cmp::min(buf.len() as u64, remaining) as usize;
+        let to_read = buf
+            .len()
+            .min(usize::try_from(remaining).unwrap_or(usize::MAX));
 
         let bytes_read = self.inner.read(&mut buf[..to_read])?;
 

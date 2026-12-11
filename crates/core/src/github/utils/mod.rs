@@ -18,6 +18,7 @@ const YAML_EXTENSION: &str = ".yaml";
 const LOCALE_PART: &str = ".locale.";
 const INSTALLER_PART: &str = ".installer";
 
+#[must_use]
 pub fn is_manifest_file<M: Manifest>(
     file_name: &str,
     package_identifier: &PackageIdentifier,
@@ -127,6 +128,7 @@ pub fn pull_request_body(
     body
 }
 
+#[must_use]
 pub fn branch_name(
     package_identifier: &PackageIdentifier,
     package_version: &PackageVersion,
@@ -179,7 +181,7 @@ mod tests {
             "Package.Identifier.installer.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             None,
-        ))
+        ));
     }
 
     #[test]
@@ -188,7 +190,7 @@ mod tests {
             "Package.Identifier.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             None,
-        ))
+        ));
     }
 
     #[test]
@@ -197,7 +199,7 @@ mod tests {
             "Package.Identifier.locale.en-US.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             Some(&LanguageTag::new(langid!("en-US"))),
-        ))
+        ));
     }
 
     #[test]
@@ -206,7 +208,7 @@ mod tests {
             "Package.Identifier.locale.en-US.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             Some(&LanguageTag::new(langid!("zh-CN"))),
-        ))
+        ));
     }
 
     #[test]
@@ -215,7 +217,7 @@ mod tests {
             "Package.Identifier.locale.zh-CN.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             Some(&LanguageTag::new(langid!("en-US"))),
-        ))
+        ));
     }
 
     #[test]
@@ -224,7 +226,7 @@ mod tests {
             "Package.Identifier.locale.en-US.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             Some(&LanguageTag::new(langid!("en-US"))),
-        ))
+        ));
     }
 
     #[test]
@@ -233,7 +235,7 @@ mod tests {
             "Package.Identifier.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             None,
-        ))
+        ));
     }
 
     #[test]
@@ -242,6 +244,6 @@ mod tests {
             "Package.Identifier.installer.yaml",
             &"Package.Identifier".parse::<PackageIdentifier>().unwrap(),
             None,
-        ))
+        ));
     }
 }

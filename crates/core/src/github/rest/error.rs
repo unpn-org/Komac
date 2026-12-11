@@ -21,6 +21,7 @@ impl RestError {
     ///
     /// GitHub normally sends a JSON body with a `message`, but proxies and outages can produce
     /// HTML or an empty body, so those fall back to the body text or the status reason.
+    #[must_use]
     pub fn from_body(status: StatusCode, body: &[u8]) -> Self {
         let message = serde_json::from_slice::<ErrorBody>(body)
             .ok()

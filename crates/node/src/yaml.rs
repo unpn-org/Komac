@@ -48,7 +48,7 @@ impl ParseError {
         )
     }
 
-    fn from_scan_error(input: &str, error: ScanError) -> Self {
+    fn from_scan_error(input: &str, error: &ScanError) -> Self {
         let code = match error.kind() {
             ErrorKind::UnknownAnchor => "BAD_ALIAS",
             ErrorKind::MultipleDocumentsUnsupported => "MULTIPLE_DOCS",
@@ -62,7 +62,7 @@ impl ParseError {
         )
     }
 
-    fn from_serde_error(input: &str, error: serde_saphyr::Error) -> Self {
+    fn from_serde_error(input: &str, error: &serde_saphyr::Error) -> Self {
         let error = error.without_snippet();
         let code = match error {
             serde_saphyr::Error::DuplicateMappingKey { .. } => "DUPLICATE_KEY",
@@ -76,7 +76,7 @@ impl ParseError {
             .and_then(|location| SourceRange::from_location(input, location))
             .or_else(|| {
                 Parser::new_from_str(input)
-                    .find_map(|event| event.err())
+                    .find_map(std::result::Result::err)
                     .map(|error| SourceRange::from_marker(input, error.marker()))
             });
 
@@ -134,16 +134,16 @@ fn source_position(input: &str, byte_offset: usize) -> SourcePosition {
     let mut previous_was_carriage_return = false;
 
     for character in input[..byte_offset].chars() {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "A character uses at most two UTF-16 units"
+        )]
         let width = character.len_utf16() as u32;
         offset += width;
 
         match character {
-            '\r' => {
-                line += 1;
-                column = 1;
-            }
             '\n' if previous_was_carriage_return => {}
-            '\n' => {
+            '\r' | '\n' => {
                 line += 1;
                 column = 1;
             }
@@ -238,7 +238,8 @@ impl<'input> FailsafeParser<'input> {
         let mut has_document = false;
 
         for event in Parser::new_from_str(input) {
-            let (event, span) = event.map_err(|error| ParseError::from_scan_error(input, error))?;
+            let (event, span) =
+                event.map_err(|error| ParseError::from_scan_error(input, &error))?;
 
             if matches!(
                 &event,
@@ -482,7 +483,7 @@ fn parse_value(input: &str, failsafe: bool) -> ParseResult<Value> {
                 duplicate_keys: DuplicateKeyPolicy::Error,
             },
         )
-        .map_err(|error| ParseError::from_serde_error(input, error))
+        .map_err(|error| ParseError::from_serde_error(input, &error))
     }
 }
 
@@ -496,6 +497,10 @@ fn parse_value(input: &str, failsafe: bool) -> ParseResult<Value> {
 /// Throws a `YAMLParseError` if the input is not a single valid YAML document or contains
 /// duplicate mapping keys. The error includes `code`, `pos`, `linePos`, and `location` properties.
 #[napi(ts_return_type = "unknown")]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "N-API decodes these arguments into owned strings"
+)]
 pub fn parse_yaml(
     env: Env,
     input: String,

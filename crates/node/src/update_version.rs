@@ -217,7 +217,7 @@ pub async fn update_package(
             parse_detected_version(file_version, "file", "FileVersion")?
         }
         VersionSelector::DisplayVersion => parse_detected_version(
-            display_version.map(|version| version.as_str()),
+            display_version.map(winget_types::Version::as_str),
             "display",
             "DisplayVersion",
         )?,

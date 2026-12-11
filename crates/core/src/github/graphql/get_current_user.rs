@@ -19,6 +19,7 @@ pub struct GetCurrentUserLogin {
 impl GetCurrentUserLogin {
     /// Returns the username used to login.
     #[inline]
+    #[must_use]
     pub fn username(self) -> String {
         self.viewer.login
     }
@@ -65,13 +66,13 @@ mod tests {
 
     #[test]
     fn get_current_user_login_output() {
-        const GET_CURRENT_USER_LOGIN_QUERY: &str = indoc! {r#"
+        const GET_CURRENT_USER_LOGIN_QUERY: &str = indoc! {r"
             query GetCurrentUserLogin {
               viewer {
                 login
               }
             }
-        "#};
+        "};
 
         let operation = GetCurrentUserLogin::build(());
 

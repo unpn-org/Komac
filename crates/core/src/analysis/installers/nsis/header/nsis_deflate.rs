@@ -59,7 +59,7 @@ impl Huffman {
 
 struct Bits<R> {
     inner: R,
-    bits: u32,
+    buffered: u32,
     count: u32,
 }
 
@@ -68,11 +68,11 @@ impl<R: Read> Bits<R> {
         while self.count < count {
             let mut byte = [0];
             self.inner.read_exact(&mut byte)?;
-            self.bits |= u32::from(byte[0]) << self.count;
+            self.buffered |= u32::from(byte[0]) << self.count;
             self.count += 8;
         }
-        let result = self.bits & ((1 << count) - 1);
-        self.bits >>= count;
+        let result = self.buffered & ((1 << count) - 1);
+        self.buffered >>= count;
         self.count -= count;
         Ok(result)
     }
@@ -89,7 +89,7 @@ pub struct Decoder<R> {
     input: Bits<BufReader<R>>,
     block: Block,
     final_block: bool,
-    history: Box<[u8; 32768]>,
+    history: Box<[u8]>,
     produced: usize,
     copy: (usize, usize),
 }
@@ -99,12 +99,12 @@ impl<R: Read> Decoder<R> {
         Self {
             input: Bits {
                 inner: BufReader::new(inner),
-                bits: 0,
+                buffered: 0,
                 count: 0,
             },
             block: Block::Header,
             final_block: false,
-            history: Box::new([0; 32768]),
+            history: vec![0; 32_768].into_boxed_slice(),
             produced: 0,
             copy: (0, 0),
         }
@@ -179,7 +179,7 @@ impl<R: Read> Decoder<R> {
                     self.final_block = self.input.read(1)? != 0;
                     self.block = match self.input.read(2)? {
                         0 => {
-                            self.input.bits = 0;
+                            self.input.buffered = 0;
                             self.input.count = 0;
                             Block::Stored(self.input.read(16)? as usize)
                         }
@@ -276,7 +276,7 @@ mod tests {
     fn fixed_and_dynamic_huffman_blocks() {
         for input in [
             b"hello hello hello".to_vec(),
-            (0..100000).map(|i| (i % 251) as u8).collect(),
+            (0..100_000).map(|i| (i % 251) as u8).collect(),
         ] {
             let mut encoder =
                 flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());

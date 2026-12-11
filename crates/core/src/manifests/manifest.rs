@@ -12,6 +12,7 @@ pub enum Manifest {
 
 impl Manifest {
     /// Returns the package identifier.
+    #[must_use]
     pub fn package_identifier(&self) -> &PackageIdentifier {
         match self {
             Self::Installer(installer) => installer.package_identifier(),
@@ -22,6 +23,7 @@ impl Manifest {
     }
 
     /// Returns the package version.
+    #[must_use]
     pub fn package_version(&self) -> &PackageVersion {
         match self {
             Self::Installer(installer) => installer.package_version(),

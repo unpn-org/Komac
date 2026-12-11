@@ -58,6 +58,7 @@ pub struct FileChanges<'a> {
 
 impl<'a> FileChanges<'a> {
     #[inline]
+    #[must_use]
     pub const fn new(additions: Vec<FileAddition<'a>>, deletions: Vec<FileDeletion<'a>>) -> Self {
         Self {
             additions,
@@ -120,6 +121,7 @@ pub struct CommitMessage<'a> {
 
 impl<'a> CommitMessage<'a> {
     #[inline]
+    #[must_use]
     pub const fn new_headline(headline: &'a str) -> Self {
         Self {
             body: None,

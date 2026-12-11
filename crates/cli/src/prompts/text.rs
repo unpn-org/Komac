@@ -124,6 +124,10 @@ impl TextPrompt for ReleaseNotesUrl {}
 
 impl TextPrompt for PortableCommandAlias {}
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Accepts defaults constructed at the call site"
+)]
 pub fn optional_prompt<T, U>(parameter: Option<T>, default: Option<U>) -> InquireResult<Option<T>>
 where
     T: FromStr + TextPrompt,
@@ -196,6 +200,10 @@ where
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Accepts defaults constructed at the call site"
+)]
 pub fn required_prompt<T, U>(parameter: Option<T>, default: Option<U>) -> InquireResult<T>
 where
     T: FromStr + TextPrompt,

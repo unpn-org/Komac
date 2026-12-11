@@ -13,7 +13,7 @@ pub struct Registration {
     pub executable_name: String,
     #[serde(rename = "@PerMachine", deserialize_with = "bool_from_yes_no", default)]
     per_machine: bool,
-    /// Written by WiX 7+ in place of `@PerMachine`.
+    /// Written by `WiX` 7+ in place of `@PerMachine`.
     #[serde(rename = "@Scope")]
     scope: Option<WixBundleScope>,
     #[serde(rename = "@Tag")]

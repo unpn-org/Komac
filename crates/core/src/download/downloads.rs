@@ -30,7 +30,6 @@ impl Downloads {
     }
 
     /// Removes and returns the last downloaded file, if any.
-    #[allow(dead_code)]
     pub fn pop(&mut self) -> Option<DownloadedFile> {
         self.0.pop()
     }
@@ -126,8 +125,11 @@ mod tests {
     };
 
     use msi::{Column, Insert, Package, PackageType, Value};
-    use winget_types::installer::{
-        Architecture, Installer, InstallerType, NestedInstallerFiles, NestedInstallerType,
+    use winget_types::{
+        Sha256String,
+        installer::{
+            Architecture, Installer, InstallerType, NestedInstallerFiles, NestedInstallerType,
+        },
     };
     use zip::{ZipWriter, write::SimpleFileOptions};
 
@@ -196,7 +198,7 @@ mod tests {
                 file_name: format!("app-{architecture}.msi"),
                 response: None,
             },
-            sha_256: Default::default(),
+            sha_256: Sha256String::default(),
             last_modified: None,
         }]);
         let manifest = InstallerManifest {
@@ -248,7 +250,7 @@ mod tests {
                 "redist/GameInputRedist.msi",
             ] {
                 writer.start_file(path, SimpleFileOptions::default())?;
-                writer.write_all(if path.ends_with(".msi") {
+                writer.write_all(if path == "redist/GameInputRedist.msi" {
                     &msi_bytes
                 } else {
                     b"helper executable must not be analyzed"
@@ -270,7 +272,7 @@ mod tests {
                 file_name: "microsoft.gameinput.4.0.300.nupkg".to_owned(),
                 response: None,
             },
-            sha_256: Default::default(),
+            sha_256: Sha256String::default(),
             last_modified: None,
         }]);
         let mut manifest = InstallerManifest {
@@ -361,7 +363,7 @@ mod tests {
                 file_name: "app-x86.zip".to_owned(),
                 response: None,
             },
-            sha_256: Default::default(),
+            sha_256: Sha256String::default(),
             last_modified: None,
         }]);
         let old_url: DecodedUrl = "https://example.com/v1/app-x86.zip".parse()?;
@@ -450,7 +452,7 @@ mod tests {
                     file_name: "app-2.msix".to_owned(),
                     response: None,
                 },
-                sha_256: Default::default(),
+                sha_256: Sha256String::default(),
                 last_modified: None,
             }]);
             let mut manifest = InstallerManifest {

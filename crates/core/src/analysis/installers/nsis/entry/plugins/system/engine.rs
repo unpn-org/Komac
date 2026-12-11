@@ -157,17 +157,16 @@ impl Engine {
             Io::None | Io::Null => String::new(),
             Io::Literal(value) => value.clone(),
             Io::Stack => context.stack.pop().map(Cow::into_owned).unwrap_or_default(),
-            Io::Register(index) => context
-                .variables
-                .get(index)
-                .map(|value| value.to_string_lossy().into_owned())
-                .unwrap_or_else(|| {
+            Io::Register(index) => context.variables.get(index).map_or_else(
+                || {
                     index
                         .checked_sub(Variables::NUM_REGISTERS)
                         .and_then(|i| PredefinedVar::try_from(i).ok())
                         .map(|v| v.as_str().to_owned())
                         .unwrap_or_default()
-                }),
+                },
+                |value| value.to_string_lossy().into_owned(),
+            ),
         }
     }
 
@@ -529,7 +528,7 @@ impl Engine {
             inherited.never_redefine = false;
             let options = declaration.options.inherit(inherited);
             if declaration.has_signature {
-                declaration.target = saved.target.clone();
+                declaration.target.clone_from(&saved.target);
                 for (parameter, previous) in
                     declaration.parameters.iter_mut().zip(&saved.parameters)
                 {
@@ -572,7 +571,7 @@ impl Engine {
             context.stack.push(Cow::Borrowed("$ERROR"));
             return false;
         };
-        if !self.supports(&declaration.target) || self.procedures.len() >= 4096 {
+        if !Self::supports(&declaration.target) || self.procedures.len() >= 4096 {
             context.stack.push(Cow::Borrowed("$ERROR"));
             return false;
         }

@@ -127,7 +127,7 @@ mod tests {
         payload.extend(children);
         block(
             "VS_VERSION_INFO",
-            size_of::<VSFixedFileInfo>() as u16,
+            u16::try_from(size_of::<VSFixedFileInfo>()).unwrap(),
             0,
             &payload,
         )

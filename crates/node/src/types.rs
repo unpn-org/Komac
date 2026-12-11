@@ -85,7 +85,7 @@ pub struct AppsAndFeaturesEntry {
     pub installer_type: Option<String>,
 }
 
-/// Query for an existing WinGet pull request.
+/// Query for an existing `WinGet` pull request.
 #[napi(object)]
 pub struct PullRequestQuery {
     pub package_identifier: String,

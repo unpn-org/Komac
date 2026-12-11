@@ -184,7 +184,7 @@ impl NewLocale {
             &manifests,
             &package_path,
             self.created_with.as_deref(),
-        )?;
+        );
 
         if let Some(output) = self
             .output
@@ -370,18 +370,18 @@ fn new_locale_changes(
     manifests: &Manifests,
     package_path: &PackagePath,
     created_with: Option<&str>,
-) -> Result<Changes> {
+) -> Changes {
     let locale_manifest = manifests
         .locales
         .last()
         .unwrap_or_else(|| unreachable!("new locale should have been pushed"));
 
-    Ok(Changes::new([Change::new(
+    Changes::new([Change::new(
         format!(
             "{package_path}/{package_identifier}.locale.{}.yaml",
             locale_manifest.package_locale
         ),
         locale_manifest,
         created_with,
-    )]))
+    )])
 }

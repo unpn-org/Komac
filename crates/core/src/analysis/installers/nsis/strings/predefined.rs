@@ -17,8 +17,8 @@ pub enum PredefinedVar {
     ExePath,
     ExeFile,
     WindowParent,
-    _Click,
-    _OutDir,
+    InternalClick,
+    InternalOutDir,
 }
 
 impl PredefinedVar {
@@ -38,8 +38,8 @@ impl PredefinedVar {
             Self::ExePath,
             Self::ExeFile,
             Self::WindowParent,
-            Self::_Click,
-            Self::_OutDir,
+            Self::InternalClick,
+            Self::InternalOutDir,
         ]
     }
 
@@ -55,8 +55,8 @@ impl PredefinedVar {
             Self::ExePath => "$EXEPATH",
             Self::ExeFile => "$EXEFILE",
             Self::WindowParent => "$HWNDPARENT",
-            Self::_Click => "$_CLICK",
-            Self::_OutDir => "$_OUTDIR",
+            Self::InternalClick => "$_CLICK",
+            Self::InternalOutDir => "$_OUTDIR",
         }
     }
 }

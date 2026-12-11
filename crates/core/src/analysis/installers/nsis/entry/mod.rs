@@ -33,7 +33,7 @@ use zerocopy::{I32, Immutable, KnownLayout, LE, TryFromBytes, U64};
 
 use super::{
     Variables,
-    file_system::RelativeLocation,
+    file_system::{FsEntry, RelativeLocation},
     registry::{RegRoot, RegType},
     state::NsisState,
     strings::PredefinedVar,
@@ -678,8 +678,10 @@ impl Entry {
                     let base = state
                         .variables
                         .get(&(Variables::NUM_REGISTERS + PredefinedVar::OutDir as usize))
-                        .map(|value| value.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "$EXEDIR".to_owned());
+                        .map_or_else(
+                            || "$EXEDIR".to_owned(),
+                            |value| value.to_string_lossy().into_owned(),
+                        );
                     Some(Utf8WindowsPath::new(&base).join(path).normalize())
                 } else {
                     warn!(%input, "Windows drive context is unavailable during static analysis");
@@ -898,7 +900,7 @@ impl Entry {
                 val1_gt_val2,
                 flags,
             } => {
-                let signed = flags.get() & 0xff == 0;
+                let signed = flags.get().trailing_zeros() >= 8;
                 let is_64_bit = (*flags & I32::new(0x8000)) != 0;
 
                 let val_1 = state.get_int64(val_1.get());
@@ -1560,7 +1562,7 @@ impl Entry {
                 let exists = state
                     .file_system
                     .get(&*name, RelativeLocation::Current)
-                    .is_some_and(|file| file.is_file());
+                    .is_some_and(FsEntry::is_file);
                 let create = matches!(
                     create_mode,
                     CreationDisposition::CreateNew
@@ -1577,11 +1579,12 @@ impl Entry {
                 let writable = open_mode.intersects(
                     GenericAccessRights::GENERIC_WRITE | GenericAccessRights::GENERIC_ALL,
                 );
-                let valid = !(existing.is_some() && !exists)
-                    && !(*create_mode == CreationDisposition::CreateNew && exists)
-                    && (exists || create)
-                    && (!truncate || writable);
-                let handle = if valid {
+                let can_open = if exists {
+                    *create_mode != CreationDisposition::CreateNew
+                } else {
+                    existing.is_none() && create
+                };
+                let handle = if can_open && (!truncate || writable) {
                     let file = existing.or_else(|| {
                         state
                             .file_system
@@ -1926,11 +1929,11 @@ mod tests {
 
     #[test]
     fn entry_size() {
-        assert_eq!(size_of::<Entry>(), size_of::<u32>() * 7)
+        assert_eq!(size_of::<Entry>(), size_of::<u32>() * 7);
     }
 
     #[test]
     fn entry_alignment() {
-        assert_eq!(align_of::<Entry>(), align_of::<u32>())
+        assert_eq!(align_of::<Entry>(), align_of::<u32>());
     }
 }

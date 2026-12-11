@@ -26,6 +26,10 @@ impl OptionalHeader {
         let optional_header_magic = Magic::try_read_from_io(&mut src)?;
 
         // The StandardFields include the magic so seek back to before the magic
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "Magic has a two-byte representation"
+        )]
         src.seek_relative(-(size_of::<Magic>() as i64))?;
 
         // Read the StandardFields

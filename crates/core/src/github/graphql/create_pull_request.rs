@@ -50,8 +50,11 @@ impl PullRequest {
     }
 
     /// Returns the winget-diff view for this pull request.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the pull request URL cannot have its host replaced.
     #[must_use]
-    #[allow(dead_code, reason = "used by the Anthelion library target")]
     pub fn diff_view_url(&self) -> Url {
         let mut url = self.url.clone();
         url.set_host(Some("winget-diff.unownplain.dev"))
@@ -60,6 +63,7 @@ impl PullRequest {
     }
 
     /// Returns the number assigned to the pull request in its repository.
+    #[must_use]
     pub const fn number(&self) -> i32 {
         self.number
     }
@@ -88,6 +92,10 @@ pub struct CreatePullRequestInput<'a> {
 }
 
 impl GitHub {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Matches the fields callers supply for a pull request"
+    )]
     pub async fn create_pull_request(
         &self,
         repository_id: &cynic::Id,

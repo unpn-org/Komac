@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 include = ["src/**/*.rs", "assets/github.graphql", "build.rs"]
 
+[lints]
+workspace = true
+
 [lib]
 name = "komac_core"
 
@@ -67,6 +70,8 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2
 
 [build-dependencies]
 cynic-codegen = { version = "3.14.0", features = ["rkyv"] }
+prettyplease = "0.3.0"
+syn = { version = "3.0.10", features = ["full"] }
 
 [dev-dependencies]
 indoc = "2.0.8"

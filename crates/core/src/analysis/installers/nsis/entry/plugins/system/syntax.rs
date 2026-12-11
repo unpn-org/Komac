@@ -54,6 +54,10 @@ impl Default for Parameter {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The flags are independently set by the script"
+)]
 pub struct Options {
     pub status: bool,
     pub last_error: bool,

@@ -146,6 +146,8 @@ impl<R: Read + Seek> FileData<R> {
     }
 
     fn read_regular(&mut self, position: u64) -> io::Result<Cursor<Vec<u8>>> {
+        const MAX_FILE_SIZE: u64 = 512 * 1024 * 1024;
+
         // FsEntry::position includes the standard four-byte prefix. BI records
         // have eight-byte prefixes, including the one preceding the header.
         let position = position
@@ -178,7 +180,6 @@ impl<R: Read + Seek> FileData<R> {
         let decoder = new_decoder(reader, compression, Some(compressed_size))?;
         let size = (compression == Compression::None).then_some(compressed_size as u64);
         let mut bytes = Vec::new();
-        const MAX_FILE_SIZE: u64 = 512 * 1024 * 1024;
         if size.is_some_and(|size| size > MAX_FILE_SIZE) {
             warn!("Embedded NSIS file exceeds the static analysis size limit");
             return Err(io::ErrorKind::InvalidData.into());

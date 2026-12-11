@@ -61,9 +61,10 @@ impl fmt::Debug for IdImageResourceDirectoryEntry {
         f.debug_struct("IdImageResourceDirectoryEntry")
             .field(
                 "ID",
-                &ResourceType::try_from(self.id())
-                    .map(ResourceType::as_str)
-                    .unwrap_or_else(|_| buffer.format(self.id())),
+                &match ResourceType::try_from(self.id()) {
+                    Ok(kind) => kind.as_str(),
+                    Err(_) => buffer.format(self.id()),
+                },
             )
             .field("Table", &self.entry().is_table())
             .field("Offset", &self.data_offset())

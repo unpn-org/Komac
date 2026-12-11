@@ -17,7 +17,7 @@ pub(super) fn simulate(
 }
 
 /// Consume the documented logging arguments without changing installer registers.
-/// LogEx's Init, Write, and Close exports do not push return values.
+/// `LogEx`'s Init, Write, and Close exports do not push return values.
 /// <https://nsis.sourceforge.io/LogEx_plug-in>
 pub fn call(function: &str, stack: &mut Vec<Cow<'_, str>>) -> bool {
     let max_options = match function {

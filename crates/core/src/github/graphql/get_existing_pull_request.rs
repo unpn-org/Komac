@@ -42,6 +42,7 @@ pub enum SearchResultItem {
 }
 
 impl SearchResultItem {
+    #[must_use]
     pub fn into_pull_request(self) -> Option<PullRequest> {
         match self {
             Self::PullRequest(pull_request) => Some(pull_request),
@@ -113,7 +114,7 @@ mod tests {
 
     #[test]
     fn get_existing_pull_request_output() {
-        const GET_EXISTING_PULL_REQUEST_QUERY: &str = indoc! {r#"
+        const GET_EXISTING_PULL_REQUEST_QUERY: &str = indoc! {r"
             query GetExistingPullRequest($query: String!) {
               search(first: 100, type: ISSUE, query: $query) {
                 nodes {
@@ -131,7 +132,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation =
             GetExistingPullRequest::build(GetExistingPullRequestVariables { query: "" });

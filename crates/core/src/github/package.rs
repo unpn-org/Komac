@@ -47,11 +47,13 @@ impl<'identifier, 'version, V: VersionedState<'version>> Package<'identifier, 'v
 
 impl Package<'_, '_, Versioned> {
     /// Returns the package's versions.
+    #[must_use]
     pub const fn versions(&self) -> &BTreeSet<PackageVersion> {
         &self.versions
     }
 
     /// Returns the latest version of the package.
+    #[must_use]
     pub fn latest_version(&self) -> &PackageVersion {
         self.versions.last().unwrap_or_else(|| unreachable!())
     }
@@ -60,10 +62,12 @@ impl Package<'_, '_, Versioned> {
         self.manifests.as_mut()
     }
 
+    #[must_use]
     pub const fn version(&self) -> &PackageVersion {
         self.version
     }
 
+    #[must_use]
     pub const fn existing_pr(&self) -> Option<&PullRequest> {
         self.existing_pr.as_ref()
     }
@@ -90,6 +94,7 @@ impl<'identifier> Package<'identifier, '_, Unversioned> {
     }
 
     /// Returns the latest version of the package, if the package exists.
+    #[must_use]
     pub fn latest_version(&self) -> Option<&PackageVersion> {
         self.versions.last()
     }

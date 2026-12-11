@@ -25,6 +25,7 @@ type DeserializeGraphQlResponseFuture = Pin<
 type DeserializeGraphQlResponse =
     fn(reqwest_middleware::Result<Response>) -> DeserializeGraphQlResponseFuture;
 
+#[must_use]
 pub fn client(client: Client) -> ClientWithMiddleware {
     let retry_policy = ExponentialBackoff::builder()
         .retry_bounds(MIN_RETRY_INTERVAL, MAX_RETRY_INTERVAL)

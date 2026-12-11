@@ -520,8 +520,8 @@ fn arm_emulation_shared_architecture_and_win81_compatibility_are_distinct() {
     assert_eq!(h.pop(), "43620");
     h.call("*0x7FFE002E(&i2.s)");
     assert_eq!(h.pop(), "43620");
-    assert!(!h.system.engine.memory.free(0x7ffe0000));
-    assert!(h.system.engine.memory.write(0x7ffe002e, &[0, 0]).is_none());
+    assert!(!h.system.engine.memory.free(0x7ffe_0000));
+    assert!(h.system.engine.memory.write(0x7ffe_002e, &[0, 0]).is_none());
     h.call("kernel32::GetVersion()i.r0");
     assert_eq!(engine::integer(&h.reg(0)) & 0xffff, 0x0306);
     h.call("*(b1,&I2 42,&l.s)p.r0?2");

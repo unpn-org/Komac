@@ -21,7 +21,7 @@ use crate::{github::utils::pull_request::convert_to_crlf, manifests::to_yaml_str
 
 mod comments;
 
-/// Format WinGet manifests using Komac's canonical style
+/// Format `WinGet` manifests using Komac's canonical style
 #[derive(Parser)]
 #[clap(visible_alias = "fmt")]
 pub struct Format {
@@ -134,10 +134,10 @@ fn format_file(path: &Path, check: bool) -> Result<bool> {
     let input =
         fs::read_to_string(path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
     let manifest_type = fast_manifest_type(&input)
-        .map(Ok)
-        .unwrap_or_else(|| {
-            serde_saphyr::from_str::<GenericManifest>(&input).map(|manifest| manifest.r#type)
-        })
+        .map_or_else(
+            || serde_saphyr::from_str::<GenericManifest>(&input).map(|manifest| manifest.r#type),
+            Ok,
+        )
         .wrap_err_with(|| format!("Failed to read manifest type from {}", path.display()))?;
 
     let output = match manifest_type {
@@ -247,14 +247,14 @@ mod tests {
 
     use super::{Format, fast_manifest_type, format_file, format_paths, manifest_paths};
 
-    const UNFORMATTED_VERSION_MANIFEST: &str = r#"# Created by another tool
+    const UNFORMATTED_VERSION_MANIFEST: &str = r"# Created by another tool
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
 ManifestVersion: 1.12.0
 ManifestType: version
 DefaultLocale: en-US
 PackageVersion: 1.2.3
 PackageIdentifier: Example.Package
-"#;
+";
 
     fn write_manifest(path: &Path) {
         fs::create_dir_all(path.parent().expect("manifest should have a parent")).unwrap();
@@ -517,7 +517,7 @@ PackageIdentifier: Example.Package
         let path = directory.path().join("Example.Package.installer.yaml");
         fs::write(
             &path,
-            r#"PackageIdentifier: Example.Package
+            r"PackageIdentifier: Example.Package
 PackageVersion: 1.2.3
 Installers:
 - Architecture: arm64
@@ -532,7 +532,7 @@ Installers:
   InstallerSha256: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ManifestType: installer
 ManifestVersion: 1.12.0
-"#,
+",
         )
         .unwrap();
 
@@ -592,7 +592,7 @@ ManifestVersion: 1.12.0
         let path = directory.path().join("Example.Package.installer.yaml");
         fs::write(
             &path,
-            r#"PackageIdentifier: Example.Package
+            r"PackageIdentifier: Example.Package
 PackageVersion: 1.2.3
 InstallerType: zip
 NestedInstallerType: portable
@@ -610,7 +610,7 @@ Installers:
   InstallerSha256: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 ManifestType: installer
 ManifestVersion: 1.12.0
-"#,
+",
         )
         .unwrap();
 

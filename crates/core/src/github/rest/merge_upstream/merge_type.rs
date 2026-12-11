@@ -12,6 +12,7 @@ pub enum MergeType {
 
 impl MergeType {
     /// Returns the merge type as a kebab-case static string.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Merge => "merge",

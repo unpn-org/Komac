@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(data_directories.export_table(), None);
         assert_eq!(
             data_directories.import_table(),
-            Some(&DataDirectory::new(371280, 60))
+            Some(&DataDirectory::new(371_280, 60))
         );
         assert_eq!(data_directories.resource_table(), None);
     }

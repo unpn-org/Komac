@@ -100,6 +100,7 @@ impl PackageMove {
         })
     }
 
+    #[must_use]
     pub const fn version(&self) -> &PackageVersion {
         &self.version
     }
@@ -280,7 +281,7 @@ fn prepare_files(
     for entry in source_files {
         let text = entry
             .object
-            .and_then(|object| object.into_blob_text())
+            .and_then(BlobObject::into_blob_text)
             .ok_or_else(|| eyre!("Cannot copy {source}/{}: not a text file", entry.name))?;
         let name = entry
             .name

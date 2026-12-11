@@ -18,6 +18,7 @@ impl Base64String {
     ///
     /// If `input` length is greater than `usize::MAX/4`.
     #[inline]
+    #[must_use]
     pub fn encode_string(input: &[u8]) -> Self {
         Self(Base64::encode_string(input))
     }

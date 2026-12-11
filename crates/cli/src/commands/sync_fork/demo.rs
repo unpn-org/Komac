@@ -16,6 +16,10 @@ use crate::github::Repository;
 /// short pause so the spinner shows.
 pub struct DemoApi;
 
+#[expect(
+    clippy::unused_async_trait_impl,
+    reason = "Keep demo operations deferred until polled"
+)]
 impl ForkSyncApi for DemoApi {
     type Error = url::ParseError;
 

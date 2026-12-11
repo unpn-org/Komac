@@ -27,7 +27,7 @@ mod tests {
 
     #[test]
     fn get_file_content_output() {
-        const GET_FILE_CONTENT_QUERY: &str = indoc! {r#"
+        const GET_FILE_CONTENT_QUERY: &str = indoc! {r"
             query GetFileContent($owner: String!, $name: String!, $expression: String!) {
               repository(owner: $owner, name: $name) {
                 object(expression: $expression) {
@@ -38,7 +38,7 @@ mod tests {
                 }
               }
             }
-        "#};
+        "};
 
         let operation = GetFileContent::build(GetDirectoryContentVariables::new(
             &MICROSOFT,

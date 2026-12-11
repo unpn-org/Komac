@@ -13,6 +13,15 @@ rust-version = "1.96"
 license = "GPL-3.0-or-later"
 readme = "README.md"
 
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Keep related parsing and command logic together where splitting adds indirection.
+too_many_lines = "allow"
+# Most workspace APIs return contextual errors from several underlying operations.
+missing_errors_doc = "allow"
+# Keep test assertions focused on emptiness.
+assert_is_empty = "allow"
+
 [workspace.dependencies]
 bitflags = "2.13.2"
 bon = "3.10.3"

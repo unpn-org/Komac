@@ -51,6 +51,7 @@ impl Manifests {
         self.version.package_version()
     }
 
+    #[must_use]
     pub fn create(
         &self,
         identifier: &PackageIdentifier,

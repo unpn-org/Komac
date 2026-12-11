@@ -19,7 +19,7 @@ pub enum NsisCow<'a> {
     Owned(NsisString),
 }
 
-impl<'a> NsisCow<'a> {
+impl NsisCow<'_> {
     /// Returns a borrowed view of the string.
     #[must_use]
     #[inline]
@@ -189,21 +189,6 @@ impl fmt::Debug for NsisCow<'_> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{NsisCow, NsisStr};
-
-    #[test]
-    fn to_mut() {
-        let mut cow = NsisCow::from(NsisStr::from_bytes(b"abc", false));
-        assert!(cow.is_borrowed());
-        cow.to_mut().push_str("def");
-        assert!(cow.is_owned());
-        assert_eq!(cow, "abcdef");
-        assert_eq!(cow.into_string_lossy(), "abcdef");
-    }
-}
-
 // Values produced by simulated APIs are Unicode text rather than borrowed installer bytes.
 impl From<&str> for NsisCow<'_> {
     fn from(value: &str) -> Self {
@@ -220,5 +205,20 @@ impl From<String> for NsisCow<'_> {
 impl From<Cow<'_, str>> for NsisCow<'_> {
     fn from(value: Cow<'_, str>) -> Self {
         Self::from(value.as_ref())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NsisCow, NsisStr};
+
+    #[test]
+    fn to_mut() {
+        let mut cow = NsisCow::from(NsisStr::from_bytes(b"abc", false));
+        assert!(cow.is_borrowed());
+        cow.to_mut().push_str("def");
+        assert!(cow.is_owned());
+        assert_eq!(cow, "abcdef");
+        assert_eq!(cow.into_string_lossy(), "abcdef");
     }
 }

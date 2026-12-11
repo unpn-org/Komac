@@ -128,7 +128,7 @@ impl GitHub {
 #[cfg(test)]
 mod tests {
     use std::{
-        io::{Read, Write},
+        io::{BufRead, BufReader, Write},
         net::TcpListener,
         thread,
         time::Duration,
@@ -151,8 +151,11 @@ mod tests {
                 stream
                     .set_read_timeout(Some(Duration::from_secs(5)))
                     .unwrap();
-                let mut request = [0; 4096];
-                stream.read(&mut request).unwrap();
+                assert!(
+                    BufReader::new(&mut stream)
+                        .lines()
+                        .any(|line| line.unwrap().is_empty())
+                );
                 write!(stream, "HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
             }
         });

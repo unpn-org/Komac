@@ -111,7 +111,7 @@ impl<'data> NsisState<'data> {
             section_flags: header
                 .blocks()
                 .sections(data)
-                .map(|section| section.flags())
+                .map(super::section::Section::flags)
                 .collect(),
         };
 
@@ -700,7 +700,7 @@ mod tests {
         ] {
             assert_eq!(parse_int(input), expected, "{input}");
         }
-        assert_eq!(parse_int64("4294967296"), 4294967296);
+        assert_eq!(parse_int64("4294967296"), 4_294_967_296);
         assert_eq!(parse_int64("0xffffffffffffffff"), -1);
     }
 
@@ -932,27 +932,15 @@ mod tests {
             .execute(&mut state)
             .unwrap();
             assert_eq!(
-                state
-                    .stack
-                    .pop()
-                    .map(|value| value.into_string_lossy())
-                    .as_deref(),
+                state.stack.pop().map(NsisCow::into_string_lossy).as_deref(),
                 Some("Admin")
             );
             assert_eq!(
-                state
-                    .stack
-                    .pop()
-                    .map(|value| value.into_string_lossy())
-                    .as_deref(),
+                state.stack.pop().map(NsisCow::into_string_lossy).as_deref(),
                 Some("")
             );
             assert_eq!(
-                state
-                    .stack
-                    .pop()
-                    .map(|value| value.into_string_lossy())
-                    .as_deref(),
+                state.stack.pop().map(NsisCow::into_string_lossy).as_deref(),
                 Some("0")
             );
             assert_eq!(state.exec_flags[ExecFlag::Errors].get(), 1);

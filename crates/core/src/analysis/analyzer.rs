@@ -26,9 +26,7 @@ pub struct Analyzer<'reader, R: Read + Seek> {
     pub copyright: Option<Copyright>,
     pub package_name: Option<PackageName>,
     pub publisher: Option<Publisher>,
-    #[allow(dead_code)]
     pub file_version: Option<String>,
-    #[allow(dead_code)]
     pub product_version: Option<String>,
     pub font_version: Option<String>,
     pub font_info: Option<FontInfo>,
@@ -140,9 +138,9 @@ impl<'reader, R: Read + Seek> Analyzer<'reader, R> {
                     FontAnalysis::None => (None, None),
                 };
                 return Ok(Self {
-                    installers,
                     font_version,
                     font_info,
+                    installers,
                     ..Self::default()
                 });
             }
@@ -154,6 +152,7 @@ impl<'reader, R: Read + Seek> Analyzer<'reader, R> {
     }
 
     /// Consumes the [`Analyzer`], returning the inner installers.
+    #[must_use]
     pub fn into_installers(self) -> Vec<Installer> {
         self.installers
     }

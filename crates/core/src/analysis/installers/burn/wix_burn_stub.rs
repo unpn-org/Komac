@@ -171,11 +171,11 @@ mod tests {
     fn wix_burn_stub_size() {
         const MINIMUM_PE_SECTION_SIZE: usize = 512;
 
-        assert_eq!(size_of::<WixBurnStub>(), MINIMUM_PE_SECTION_SIZE)
+        assert_eq!(size_of::<WixBurnStub>(), MINIMUM_PE_SECTION_SIZE);
     }
 
     #[test]
     fn wix_burn_stub_alignment() {
-        assert_eq!(align_of::<WixBurnStub>(), align_of::<u32>())
+        assert_eq!(align_of::<WixBurnStub>(), align_of::<u32>());
     }
 }

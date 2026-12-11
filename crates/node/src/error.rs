@@ -13,6 +13,10 @@ impl From<InvalidArgument> for napi::Error {
 }
 
 /// Preserve the complete source chain when an internal failure crosses the N-API boundary.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Used directly with Result::map_err"
+)]
 pub fn to_napi_error(error: Report) -> napi::Error {
     let status = if error.is::<InvalidArgument>() {
         Status::InvalidArg

@@ -18,23 +18,27 @@ pub enum PullRequestState {
 impl PullRequestState {
     /// Returns `true` if the pull request has been closed without being merged.
     #[inline]
+    #[must_use]
     pub const fn is_closed(self) -> bool {
         matches!(self, Self::Closed)
     }
 
     /// Returns `true` if the pull request has been closed by being merged.
     #[inline]
+    #[must_use]
     pub const fn is_merged(self) -> bool {
         matches!(self, Self::Merged)
     }
 
     /// Returns `true` if the pull request is still open.
     #[inline]
+    #[must_use]
     pub const fn is_open(self) -> bool {
         matches!(self, Self::Open)
     }
 
     /// Returns the state's lowercase name, which translations use to choose their wording.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Merged => "merged",
