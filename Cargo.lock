@@ -813,6 +813,7 @@ dependencies = [
  "encoding_rs",
  "flate2 1.999.0",
  "futures-util",
+ "gix",
  "html2text",
  "indexmap",
  "indextree",

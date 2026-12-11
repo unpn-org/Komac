@@ -1,17 +1,21 @@
 //! On-disk cache of the most recently seen Komac release, so GitHub is queried
-//! at most once per [`CHECK_INTERVAL`].
+//! at most once per repository per [`CHECK_INTERVAL`].
 
-use std::{io, path::PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{KOMAC_NAME, github::rest::latest_release::Release};
+use crate::{
+    KOMAC_NAME,
+    github::{Repository, rest::latest_release::Release},
+};
 
 /// How long a cached release stays valid before GitHub is queried again.
 const CHECK_INTERVAL: SignedDuration = SignedDuration::from_secs(24 * 3600);
-
-const FILE_NAME: &str = "update-check.json";
 
 /// The latest release as of [`checked_at`](Self::checked_at).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,10 +49,17 @@ pub struct ReleaseCache {
 impl ReleaseCache {
     /// Returns the cache in the platform's cache directory, or `None` if the
     /// platform has no cache directory.
-    pub fn new() -> Option<Self> {
-        dirs::cache_dir().map(|dir| Self {
-            path: dir.join(KOMAC_NAME).join(FILE_NAME),
-        })
+    pub fn new(repository: &Repository) -> Option<Self> {
+        dirs::cache_dir().map(|directory| Self::in_directory(&directory, repository))
+    }
+
+    fn in_directory(directory: &Path, repository: &Repository) -> Self {
+        let owner = repository.owner().to_ascii_lowercase();
+        let name = repository.name().to_ascii_lowercase();
+        let filename = format!("update-check-{owner}@{name}.json");
+        Self {
+            path: directory.join(KOMAC_NAME).join(filename),
+        }
     }
 
     /// Loads the cached release. A missing or unreadable cache is treated as
@@ -78,7 +89,7 @@ mod tests {
         CachedRelease {
             checked_at,
             tag_name: "v2.18.0".to_owned(),
-            url: "https://github.com/russellbanks/Komac/releases/tag/v2.18.0".to_owned(),
+            url: "https://github.com/octocat/komac/releases/tag/v2.18.0".to_owned(),
         }
     }
 
@@ -94,17 +105,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn round_trips_through_disk() {
+    async fn caches_releases_by_repository() {
         let directory = tempfile::tempdir().unwrap();
-        let cache = ReleaseCache {
-            path: directory.path().join(KOMAC_NAME).join(FILE_NAME),
-        };
+        let cache =
+            ReleaseCache::in_directory(directory.path(), &Repository::new("Octocat", "Komac"));
+        let same_repo =
+            ReleaseCache::in_directory(directory.path(), &Repository::new("octocat", "komac"));
+        let other_repo =
+            ReleaseCache::in_directory(directory.path(), &Repository::new("monalisa", "komac"));
         let release = cached_release(Timestamp::now());
 
         assert_eq!(cache.load().await, None);
 
         cache.store(&release).await.unwrap();
 
-        assert_eq!(cache.load().await, Some(release));
+        assert_eq!(same_repo.load().await, Some(release));
+        assert_eq!(other_repo.load().await, None);
     }
 }

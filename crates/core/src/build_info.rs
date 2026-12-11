@@ -11,11 +11,11 @@ pub const DISPLAY_VERSION: &str = concat!(
 );
 
 /// Git commit used to build Komac, when available.
-pub const COMMIT: Option<&str> = {
-    let commit = env!("KOMAC_BUILD_COMMIT");
-    if commit.is_empty() {
-        None
-    } else {
-        Some(commit)
-    }
-};
+pub const COMMIT: Option<&str> = nonempty(env!("KOMAC_BUILD_COMMIT"));
+
+/// GitHub repository configured as the build checkout's origin, when available.
+pub const REPOSITORY: Option<&str> = nonempty(env!("KOMAC_BUILD_REPOSITORY"));
+
+const fn nonempty(value: &str) -> Option<&str> {
+    if value.is_empty() { None } else { Some(value) }
+}

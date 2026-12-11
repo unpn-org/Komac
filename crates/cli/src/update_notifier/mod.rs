@@ -2,7 +2,7 @@
 //!
 //! The check runs in the background while a command executes and is cached
 //! for 24 hours. It is skipped entirely in CI, when stderr is not a terminal,
-//! or when [`DISABLE_ENV`] is set.
+//! when [`DISABLE_ENV`] is set, or when the build has no GitHub repository.
 
 mod cache;
 mod notice;
@@ -25,7 +25,11 @@ use self::{
     cache::{CachedRelease, ReleaseCache},
     notice::UpdateNotice,
 };
-use crate::{commands::Commands, environment::CI, github::client::GitHub};
+use crate::{
+    commands::Commands,
+    environment::CI,
+    github::{Repository, client::GitHub},
+};
 
 /// Set to any value to disable update notifications.
 const DISABLE_ENV: &str = "KOMAC_NO_UPDATE_NOTIFIER";
@@ -40,7 +44,14 @@ impl UpdateNotifier {
     /// Starts checking for a newer release in the background, unless update
     /// notifications are disabled or unsuitable for `command`.
     pub fn start(command: &Commands) -> Self {
-        Self(is_enabled(command).then(|| tokio::spawn(latest_release())))
+        if !is_enabled(command) {
+            return Self(None);
+        }
+        let repository = build_info::REPOSITORY.and_then(|name| name.parse::<Repository>().ok());
+        Self(
+            repository
+                .map(|repository| tokio::spawn(async move { latest_release(&repository).await })),
+        )
     }
 
     /// Waits briefly for the check to finish and prints a notice if a newer
@@ -74,8 +85,8 @@ fn is_enabled(command: &Commands) -> bool {
 
 /// Returns the latest release from the cache if it is fresh, or from GitHub
 /// otherwise.
-async fn latest_release() -> Result<CachedRelease> {
-    let cache = ReleaseCache::new();
+async fn latest_release(repository: &Repository) -> Result<CachedRelease> {
+    let cache = ReleaseCache::new(repository);
 
     if let Some(cache) = &cache
         && let Some(release) = cache.load().await
@@ -90,7 +101,7 @@ async fn latest_release() -> Result<CachedRelease> {
         .map(SecretString::from);
 
     let release = GitHub::with_optional_token(token.as_ref())?
-        .get_latest_release("russellbanks", "Komac")
+        .get_latest_release(repository.owner(), repository.name())
         .await?;
 
     let release = CachedRelease::new(release, Timestamp::now());

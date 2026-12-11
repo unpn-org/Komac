@@ -8,6 +8,8 @@ use vergen_gix::{Emitter, Gix};
 
 fn main() {
     emit_build_commit();
+    let repository = github_origin().unwrap_or_default();
+    println!("cargo:rustc-env=KOMAC_BUILD_REPOSITORY={repository}");
 
     cynic_codegen::register_schema("github")
         .from_sdl_file("assets/github.graphql")
@@ -62,4 +64,22 @@ fn vergen_var(key: &str) -> Option<String> {
     env::var(key)
         .ok()
         .filter(|value| !value.is_empty() && value != "VERGEN_IDEMPOTENT_OUTPUT")
+}
+
+fn github_origin() -> Option<String> {
+    let repository = gix::discover(".").ok()?;
+    let config = repository.common_dir().join("config");
+    if config.is_file() {
+        println!("cargo:rerun-if-changed={}", config.display());
+    }
+
+    let origin = repository.find_remote("origin").ok()?;
+    let url = origin.url(gix::remote::Direction::Fetch)?;
+    if !url.host()?.eq_ignore_ascii_case("github.com") {
+        return None;
+    }
+
+    let path = str::from_utf8(&url.path).ok()?.trim_matches('/');
+    let name = path.strip_suffix(".git").unwrap_or(path);
+    (!name.contains(['\r', '\n'])).then(|| name.to_owned())
 }
