@@ -4,18 +4,27 @@ rustflags = ["-C", "target-cpu=x86-64-v3"]
 [target.'cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))']
 rustflags = ["-C", "target-cpu=cortex-a76"]
 
-[target.'cfg(all(target_os = "linux", target_env = "musl"))']
+# Select bundled LLD through the C compiler driver on Unix and Windows GNU targets.
+[target.'cfg(any(unix, all(windows, target_env = "gnu")))']
 rustflags = [
-  "-C", "target-feature=+crt-static",
   "-Z", "unstable-options",
   "-C", "linker-features=+lld",
+  "-C", "link-self-contained=+linker",
 ]
 
-[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+[target.'cfg(all(target_os = "linux", target_env = "musl"))']
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# napi-build passes -Wl arguments through Clang on macOS.
+[target.'cfg(target_vendor = "apple")']
+linker = "clang"
+
+[target.'cfg(target_env = "msvc")']
 linker = "rust-lld"
 
 # Static link vcruntime140.dll and dynamically link ucrtbase.dll
 # vcruntime140.dll is an optional Windows component
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
 rustflags = [
   "-C", "target-feature=+crt-static",
   "-Clink-args=/DEFAULTLIB:ucrt.lib",
