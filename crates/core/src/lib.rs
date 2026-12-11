@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod build_info;
 pub mod download;
 pub mod github;
 pub mod http_headers;

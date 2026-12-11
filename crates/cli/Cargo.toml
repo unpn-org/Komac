@@ -92,7 +92,6 @@ openssl = ["dbus-secret-service-keyring-store/crypto-openssl", "core/native-tls"
 rustls = ["dbus-secret-service-keyring-store/crypto-rust", "core/rustls"]
 
 [build-dependencies]
-vergen-gix = { version = "10.1.0", features = ["emit_and_set", "vcs_info"] }
 windows_exe_info.workspace = true
 
 [dev-dependencies]

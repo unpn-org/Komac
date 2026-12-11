@@ -72,6 +72,7 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2
 cynic-codegen = { version = "3.14.0", features = ["rkyv"] }
 prettyplease = "0.3.0"
 syn = { version = "3.0.10", features = ["full"] }
+vergen-gix = { version = "10.1.0", features = ["emit_and_set", "vcs_info"] }
 
 [dev-dependencies]
 indoc = "2.0.8"

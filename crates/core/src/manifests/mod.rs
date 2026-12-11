@@ -154,16 +154,15 @@ mod tests {
     use winget_types::{PackageIdentifier, PackageVersion, installer::PackageDependency};
 
     use super::to_yaml_string;
-    use crate::github::utils::pull_request::Change;
+    use crate::{build_info, github::utils::pull_request::Change};
 
     #[test]
     fn yaml_header_identifies_the_generator_as_komac() {
         let manifest = winget_types::VersionManifest::default();
         let change = Change::new("Example.App.yaml", &manifest, None);
-        assert!(change.manifest().starts_with(concat!(
-            "# Created by Anthelion using komac v",
-            env!("CARGO_PKG_VERSION"),
-            "\r\n# yaml-language-server: $schema="
+        assert!(change.manifest().starts_with(&format!(
+            "# Created by Anthelion using komac v{}\r\n# yaml-language-server: $schema=",
+            build_info::VERSION
         )));
     }
 

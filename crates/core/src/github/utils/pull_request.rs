@@ -5,7 +5,7 @@ use serde::Serialize;
 use tokio::{fs, fs::File, io::AsyncWriteExt};
 use winget_types::Manifest;
 
-use crate::manifests::to_yaml_string;
+use crate::{build_info, manifests::to_yaml_string};
 
 #[derive(Clone)]
 pub struct Changes(Vec<Change>);
@@ -81,7 +81,7 @@ impl Change {
         M: Manifest + Serialize,
     {
         let mut result = String::from("# Created by Anthelion using ");
-        let _ = writeln!(result, "komac v{}", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(result, "komac v{}", build_info::VERSION);
         let _ = writeln!(result, "# yaml-language-server: $schema={}", M::SCHEMA);
         let _ = writeln!(result);
         let yaml = to_yaml_string(manifest)

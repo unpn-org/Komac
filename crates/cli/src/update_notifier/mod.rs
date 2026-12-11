@@ -14,9 +14,9 @@ use std::{
 };
 
 use anstream::eprintln;
-use clap::crate_version;
 use color_eyre::eyre::Result;
 use jiff::Timestamp;
+use komac_core::build_info;
 use secrecy::SecretString;
 use tokio::task::JoinHandle;
 use tracing::debug;
@@ -58,7 +58,7 @@ impl UpdateNotifier {
             Err(_) => return debug!("Update check did not finish in time"),
         };
 
-        if let Some(notice) = UpdateNotice::new(crate_version!(), &release) {
+        if let Some(notice) = UpdateNotice::new(build_info::VERSION, &release) {
             eprintln!();
             eprintln!("{notice}");
         }

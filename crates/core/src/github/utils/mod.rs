@@ -12,7 +12,7 @@ use winget_types::{
     LanguageTag, Manifest, ManifestType, PackageIdentifier, PackageVersion, url::DecodedUrl,
 };
 
-use crate::update_state::UpdateState;
+use crate::{build_info, update_state::UpdateState};
 
 const YAML_EXTENSION: &str = ".yaml";
 const LOCALE_PART: &str = ".locale.";
@@ -119,7 +119,7 @@ pub fn pull_request_body(
         let _ = writeln!(
             body,
             "Anthelion komac SHA: {}",
-            option_env!("GITHUB_SHA").unwrap_or("N/A")
+            build_info::COMMIT.unwrap_or("N/A")
         );
 
         let _ = writeln!(body, "</details>");

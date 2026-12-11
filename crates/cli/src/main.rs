@@ -21,7 +21,7 @@ use clap::{
 use color_eyre::eyre::Result;
 use commands::Commands;
 use github::Repository;
-use komac_core::{analysis, download, http_headers, manifests, traits};
+use komac_core::{analysis, build_info, download, http_headers, manifests, traits};
 use token::TokenManager;
 use tracing::{Level, metadata::LevelFilter};
 use tracing_indicatif::IndicatifLayer;
@@ -94,7 +94,7 @@ const STYLES: Styles = Styles::styled()
 #[command(
     name = KOMAC_NAME,
     author,
-    version = env!("KOMAC_VERSION"),
+    version = build_info::DISPLAY_VERSION,
     about = fl!("command-komac"),
     long_about = None,
     disable_version_flag = true,
