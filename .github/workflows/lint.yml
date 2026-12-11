@@ -1,0 +1,41 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
+        with:
+          channel: nightly
+          components: clippy, rustfmt
+          cache: false
+
+      - name: Check formatting
+        run: cargo +nightly fmt --all --check
+
+      - name: Run Clippy
+        run: cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Run Clippy with Rustls
+        run: cargo +nightly clippy --locked --workspace --exclude node --all-targets --no-default-features --features cli/rustls -- -D warnings
